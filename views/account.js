@@ -18,6 +18,9 @@
 
   var email = '', formError = '', busy = false;
 
+  // Pour l'en-tête et le Profil : connecté, et les données de l'appareil déjà rattachées à ce compte.
+  if (engine) root.Account = { connected: function () { var s = engine.status(); return s.signedIn && s.lastSync > 0; } };
+
   function typing() {
     var a = doc.activeElement;
     return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox';
@@ -210,6 +213,7 @@
         : !status.signedIn && status.message ? status.message : '';
     banner.textContent = text;
     banner.hidden = !text;
+    if (root.Identity && root.Identity.header) root.Identity.header();
     // Ne pas effacer un formulaire en cours de saisie.
     if (root.location.hash === '#compte' && !typing()) App.refresh();
   }

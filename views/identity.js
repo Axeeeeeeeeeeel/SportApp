@@ -24,6 +24,9 @@
     return texte(i.apiKey) ? texte(i.athleteId) + '|' + texte(i.apiKey) : '';
   }
 
+  // Avec la synchronisation, le nom et la photo sont ceux de la personne connectée : rien sans connexion.
+  function connecte() { return !root.Account || root.Account.connected(); }
+
   function avatar(moi, classe) {
     if (moi.photo) {
       var img = App.el('img', classe);
@@ -38,7 +41,7 @@
   function entete() {
     var box = root.document.getElementById('identity');
     if (!box) return;
-    var moi = identite();
+    var moi = connecte() ? identite() : { firstName: '', lastName: '', photo: '' };
     var nom = (moi.firstName + ' ' + moi.lastName).trim();
     box.textContent = '';
     box.hidden = !nom && !moi.photo;
@@ -124,6 +127,14 @@
     var moi = identite();
     var card = App.el('section', 'card');
     card.appendChild(App.el('h2', 'card-title', 'Moi'));
+    if (!connecte()) {
+      var invite = App.el('p', 'meta', 'Ton nom et ta photo s’affichent une fois connecté et synchronisé. ');
+      var lien = App.el('a', '', 'Se connecter');
+      lien.href = '#compte';
+      invite.appendChild(lien);
+      card.appendChild(invite);
+      return card;
+    }
     var ligne = App.el('div', 'row');
     if (moi.photo || moi.firstName || moi.lastName) ligne.appendChild(avatar(moi, 'avatar large'));
     ligne.appendChild(champ('moi-prenom', 'Prénom', moi.firstName, 'firstName'));
@@ -153,12 +164,12 @@
     return card;
   }
 
-  root.Identity = { card: carte };
+  root.Identity = { card: carte, header: entete };
 
   App.onRefresh = function () {
     entete();
     var k = cle(), moi = identite();
-    if (k && !tentatives[k] && !moi.firstName && !moi.lastName && !moi.photo) {
+    if (connecte() && k && !tentatives[k] && !moi.firstName && !moi.lastName && !moi.photo) {
       tentatives[k] = true;
       reprendre(true);
     }
