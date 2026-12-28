@@ -22,6 +22,7 @@
       races: [],       // courses du calendrier
       strengthLog: [], // charges soulevées à la salle
       records: [],     // records saisis à la main
+      injury: null,    // blessure en cours : { blocked: [sports], since, note }
       weekStart: '',   // lundi (AAAA-MM-JJ) de la semaine affichée, dont `settings` et `week` sont le contenu
       history: {}      // lundi -> { settings, week, sessions }
     };

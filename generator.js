@@ -278,10 +278,67 @@
     return '';
   }
 
+  // Séance de remplacement quand un sport est bloqué : toujours facile.
+  var SUBSTITUTE = {
+    velo: { title: 'Vélo facile à la place du trail',
+      tips: ['Petit braquet, cadence souple, parcours plat, sans forcer dans les bosses.'] },
+    trail: { title: 'Footing facile à la place du vélo', tips: ['Sol souple et plat, foulée courte.'] }
+  };
+  var SUBSTITUTE_MAX = { velo: 90, trail: 45 };
+  var SPORT_NAMES = { velo: 'vélo', trail: 'trail' };
+
+  function substitute(slot, type) {
+    var sport = slot.sport, zone = type === 'recup' ? 'Z1' : 'Z2';
+    return {
+      title: SUBSTITUTE[sport].title, intensity: 'facile', targets: [zone],
+      objective: 'Entretenir ta forme sans solliciter le sport bloqué.',
+      description: [zone + ' : très à l\'aise. Arrête si une douleur apparaît.'].concat(SUBSTITUTE[sport].tips,
+        fuel(slot.duration, sport)).filter(Boolean).join('\n'),
+      steps: steady(slot.duration, zone, 'Endurance facile')
+    };
+  }
+
+  // Passe les séances d'un sport bloqué sur l'autre, sans clé et avec la moitié du temps au plus.
+  // Les deux sports bloqués : plus aucune séance d'endurance.
+  function applyBlocked(list, blocked) {
+    if (blocked.velo && blocked.trail) return [];
+    list.forEach(function (s) {
+      if (!blocked[s.sport]) return;
+      var sport = s.sport === 'velo' ? 'trail' : 'velo';
+      var half = Math.min(SUBSTITUTE_MAX[sport], Math.max(MIN[sport], round5(s.duration / 2)));
+      s.duration = Math.min(s.duration, half);
+      s.sport = sport;
+      s.key = false;
+      s.replaced = true;
+    });
+    return list;
+  }
+
+  function blockedNotes(blocked, renfoDays, heavyDays, planned, target) {
+    var notes = [];
+    if (blocked.velo && blocked.trail) {
+      notes.push('Vélo et trail bloqués : aucune séance d\'endurance, renfo seulement.');
+    } else {
+      var off = blocked.velo ? 'velo' : 'trail', on = blocked.velo ? 'trail' : 'velo';
+      notes.push(SPORT_NAMES[off].charAt(0).toUpperCase() + SPORT_NAMES[off].slice(1) + ' bloqué : remplacé par du ' +
+        SPORT_NAMES[on] + ' facile, volume volontairement réduit (' + fmt(planned) + ' au lieu de ' + fmt(target) + ').');
+    }
+    var days = Array.isArray(heavyDays) ? renfoDays.filter(function (d) { return heavyDays.indexOf(d) >= 0; }) : renfoDays;
+    if (days.length) {
+      notes.push('Renfo long ' + days.map(lower).join(', ') + ' : retire les exercices qui chargent la zone douloureuse.');
+    }
+    if (blocked.trail && !blocked.velo) notes.push('Si tu as mal au genou en pédalant, arrête aussi le vélo.');
+    notes.push('Si la douleur dure, consulte un professionnel de santé.');
+    return notes;
+  }
+
   // ctx : { week, hills, ground, homeTrainer, effort(mètres) -> minutes }
   function describe(slot, type, counters, ctx) {
     var sport = slot.sport, d = slot.duration, n = counters[sport]++;
     var item, plan;
+    if (slot.replaced) return substitute(slot, type);
+    // Sport bloqué : pas de texte libre qui propose de passer à l'autre sport.
+    if (ctx.blocked) n = 0;
     if (type === 'maintien') {
       return {
         title: (sport === 'velo' ? 'Vélo' : 'Trail') + (slot.role === 'long' ? ' libre, format long' : ' libre'),
@@ -574,6 +631,13 @@
       all = distribute();
     }
 
+    var blocked = {};
+    (Array.isArray(o.blocked) ? o.blocked : []).forEach(function (sport) {
+      if (sport === 'velo' || sport === 'trail') blocked[sport] = true;
+    });
+    var isBlocked = !!(blocked.velo || blocked.trail);
+    if (isBlocked) all = applyBlocked(all, blocked);
+
     var days = DAY_NAMES.map(function (name, index) {
       return { index: index, name: name, isRest: index === restDay,
         hasLongRenfo: renfoDays.indexOf(index) !== -1, sessions: [] };
@@ -587,6 +651,7 @@
       ground: prefs.track === false ? 'sur du plat (route ou chemin roulant), distance mesurée à la montre' :
         prefs.track ? 'sur piste' : 'sur le plat ou piste',
       homeTrainer: prefs.homeTrainer,
+      blocked: isBlocked,
       effort: function (meters) { return meters / 1000 * library().paceFor(meters, 'Z5', paceSeconds) / 60; }
     };
     all.sort(function (x, y) {
@@ -621,16 +686,20 @@
       });
     });
 
-    if (prefs.prudent) {
+    // Les notes de répartition et de volume n'ont plus de sens quand un sport est bloqué.
+    if (isBlocked) {
+      constraints = blockedNotes(blocked, renfoDays, o.heavyRenfoDays, totals.velo + totals.trail, targetMinutes);
+    }
+    if (prefs.prudent && !isBlocked) {
       constraints.push('Blessure signalée : séances clés à vélo, moins de trail et sorties à pied de 1 h 30 au plus. ' +
         'Ce n\'est pas un avis médical : si la douleur persiste, consulte.');
     }
-    if (prefs.gymDays) {
+    if (prefs.gymDays && !isBlocked) {
       renfoDays.filter(function (d) { return prefs.gymDays.indexOf(d) < 0; }).forEach(function (d) {
         constraints.push('Renfo long ' + lower(d) + ' sans accès à la salle : choisis des bouts faisables partout.');
       });
     }
-    if (prefs.doubleDays) {
+    if (prefs.doubleDays && !isBlocked) {
       renfoDays.filter(function (d) { return prefs.doubleDays.indexOf(d) < 0 && days[d].sessions.length; }).forEach(function (d) {
         constraints.push('Renfo long ' + lower(d) + ' en plus d\'une séance, un jour sans double : déplace l\'un des deux.');
       });
@@ -648,12 +717,12 @@
     }
     if (renfoDays.length) notes.push('Jour de renfo long : endurance le matin, renfo le soir.');
     var bikePart = totals.velo / (totals.velo + totals.trail);
-    if (Math.abs(bikePart - share) > 0.08) {
+    if (!isBlocked && Math.abs(bikePart - share) > 0.08) {
       notes.push('Volume d\'endurance trop faible pour respecter la répartition vélo / trail (30 min minimum ' +
         'par sortie trail) : augmenter les heures ou ne pas compter le renfo.');
     }
     var total = totals.velo + totals.trail;
-    if (Math.abs(total - targetMinutes) > 30) {
+    if (!isBlocked && Math.abs(total - targetMinutes) > 30) {
       constraints.push('Volume visé (' + fmt(targetMinutes) + ') impossible à tenir avec ' +
         (prefs.placement ? 'ton temps disponible et tes jours de double' : '6 jours d\'entraînement') +
         ' : total proposé ' + fmt(total) + '.');

@@ -26,6 +26,17 @@
 
   function lower(text) { return String(text).toLowerCase(); }
 
+  var SPORT_NAMES = { trail: 'course à pied', velo: 'vélo' };
+
+  // Sports bloqués par la blessure en cours, seulement pour la semaine affichée si elle n'est pas passée.
+  // Sert aux onglets qui ne passent pas `blocked` (« Ma semaine »).
+  function currentBlocked() {
+    var store = root.Store;
+    if (!store) return [];
+    var state = store.get();
+    return state.injury && state.weekStart >= store.mondayOf() ? list(state.injury.blocked) : [];
+  }
+
   /*
    * input = {
    *   type: 'dur'|'recup'|'maintien',
@@ -33,7 +44,8 @@
    *                hasLongRenfo, renfoMinutes, bricks: [{name, legLoad}],
    *                otherActivity /* activité faite en plus du prévu * / }],
    *   targetMinutes,  // objectif de la semaine, renfo long compris
-   *   pastRun: [minutes de course des semaines précédentes connues]
+   *   pastRun: [minutes de course des semaines précédentes connues],
+   *   blocked: ['trail'|'velo'] /* blessure ; lu dans l'état de l'application si absent * /
    * }
    * -> [{ id, day: 0-6 ou null, text }]
    */
@@ -42,6 +54,8 @@
     var days = list(o.days);
     var out = [];
     var keyDays = [];
+    var blocked = (Array.isArray(o.blocked) ? o.blocked : currentBlocked())
+      .filter(function (s) { return Object.prototype.hasOwnProperty.call(SPORT_NAMES, s); });
     var keys = 0, planned = 0, run = 0, active = 0;
 
     function add(id, day, text) { out.push({ id: id, day: day, text: text }); }
@@ -57,6 +71,13 @@
       });
       if (day.hasLongRenfo) planned += number(day.renfoMinutes);
       if (sessions.length || day.hasLongRenfo || day.otherActivity) active++;
+
+      blocked.forEach(function (sport) {
+        if (sessions.some(function (s) { return s.sport === sport; })) {
+          add('sport-bloque', day.index, day.name + ' : séance de ' + SPORT_NAMES[sport] +
+            ' prévue alors que ce sport est bloqué pour ta blessure.');
+        }
+      });
 
       if (dayKeys > 1) {
         add('cles-meme-jour', day.index, day.name + ' : deux séances clés le même jour, la seconde se fera sur la fatigue.');
@@ -101,7 +122,7 @@
       if (diff > Math.max(LIMITS.overMinutes, target * LIMITS.overRatio)) {
         add('volume-haut', null, 'Volume prévu ' + fmt(planned) + ', soit ' + fmt(diff) + ' de plus que ton objectif (' +
           fmt(target) + ') : risque de surcharge.');
-      } else if (-diff > LIMITS.underMinutes) {
+      } else if (-diff > LIMITS.underMinutes && !blocked.length) { // blessé, le volume réduit est voulu
         add('objectif-hors-atteinte', null, 'Volume prévu ' + fmt(planned) + ' pour un objectif de ' + fmt(target) +
           ' : la semaine reste en dessous.');
       }

@@ -65,6 +65,24 @@
     });
   }
 
+  // ---------- Blessure ----------
+
+  var BLOCKABLE = { trail: 'Course à pied (trail)', velo: 'Vélo' };
+
+  function readInjury() {
+    var raw = root.Store.get().injury;
+    if (!isObject(raw) || !Array.isArray(raw.blocked)) return null;
+    var blocked = unique(raw.blocked).filter(function (s) { return has(BLOCKABLE, s); });
+    if (!blocked.length) return null;
+    return { blocked: blocked, since: isText(raw.since) ? raw.since : '', note: isText(raw.note) ? raw.note : '' };
+  }
+
+  // La blessure ne change que la semaine en cours et les suivantes, jamais le passé.
+  function blockedFor(monday) {
+    var injury = readInjury();
+    return injury && monday >= root.Store.mondayOf() ? injury.blocked : [];
+  }
+
   // Bouts choisis pour un jour, dans l'ordre où ils ont été cochés.
   function bricksFor(bricks, index) {
     var ids = root.Store.get().week.bricks[index];
@@ -194,7 +212,14 @@
       renfoByDay[d] = sum(bricksFor(ctx.bricks, d)) || LONG_DEFAULT;
       return t + renfoByDay[d];
     }, 0);
+    var blocked = blockedFor(state.weekStart);
     var generated = root.SportGenerator.generateWeek({
+      blocked: blocked,
+      // Renfo à surveiller quand on est blessé : jambes chargées, ou pas encore composé.
+      heavyRenfoDays: days.filter(function (d) {
+        var chosen = bricksFor(ctx.bricks, d);
+        return !chosen.length || chosen.some(function (b) { return b.legLoad === 'fort'; });
+      }),
       orientation: settings.orientation,
       type: settings.type,
       targetHours: settings.hours,
@@ -211,7 +236,7 @@
       day.sessions = day.sessions.map(function (s) {
         var key = [settings.orientation, settings.type, settings.restDay, day.index, s.id].join(':');
         var chosen = state.week.sport[key];
-        var sport = settings.type === 'maintien' && has(SPORTS, chosen) ? chosen : s.sport;
+        var sport = settings.type === 'maintien' && has(SPORTS, chosen) && blocked.indexOf(chosen) < 0 ? chosen : s.sport;
         var switched = sport !== s.sport;
         return {
           key: s.key, doneKey: key, sport: sport, duration: s.duration,
@@ -485,6 +510,7 @@
     row.appendChild(field('Heures par semaine', hours));
     setting('set-rest', 'Jour de repos', DAY_NAMES.map(function (n, i) { return [String(i), n]; }), 'restDay', Number);
     card.appendChild(row);
+    if (!readInjury()) card.appendChild(renderInjuryForm());
 
     var group = el('fieldset', 'renfo-days');
     group.appendChild(el('legend', '', 'Jours de renfo long'));
@@ -513,6 +539,49 @@
       });
     }));
     return card;
+  }
+
+  // Formulaire replié : discret, mais à portée sous les réglages de la semaine.
+  function renderInjuryForm() {
+    var more = details('injury', 'Signaler une blessure');
+    more.className = 'injury-form';
+    var group = el('fieldset', 'renfo-days');
+    group.appendChild(el('legend', '', 'Sport(s) à bloquer'));
+    var pills = el('div', 'pills');
+    var chosen = {};
+    Object.keys(BLOCKABLE).forEach(function (sport) {
+      pills.appendChild(checkbox('injury-' + sport, false, BLOCKABLE[sport], function (on) { chosen[sport] = on; }));
+    });
+    group.appendChild(pills);
+    more.appendChild(group);
+    var note = el('input');
+    note.type = 'text';
+    note.id = 'injury-note';
+    note.maxLength = 200;
+    note.placeholder = 'ex. douleur aux genoux';
+    more.appendChild(field('Note (facultative)', note));
+    var message = el('p', 'warn');
+    message.setAttribute('role', 'alert');
+    more.appendChild(button('injury-save', 'btn', 'Bloquer', function () {
+      var blocked = Object.keys(BLOCKABLE).filter(function (s) { return chosen[s]; });
+      if (!blocked.length) { message.textContent = 'Coche au moins un sport.'; return; }
+      openDetails.injury = false;
+      root.Store.update(function (s) { s.injury = { blocked: blocked, since: todayIso(), note: note.value.trim() }; });
+    }));
+    more.appendChild(message);
+    return more;
+  }
+
+  function renderInjury(injury) {
+    var box = el('div', 'card injury-banner');
+    var names = injury.blocked.map(function (s) { return s === 'trail' ? 'course à pied' : 'vélo'; }).join(' et ');
+    var since = /^\d{4}-\d{2}-\d{2}$/.test(injury.since) ? ' depuis le ' + shortDate(injury.since) : '';
+    box.appendChild(el('p', '', 'Blessure signalée' + since + ' : pas de ' + names + '.' +
+      (injury.note ? ' Note : ' + injury.note : '')));
+    box.appendChild(button('injury-end', 'btn', 'Je suis rétabli', function () {
+      root.Store.update(function (s) { s.injury = null; });
+    }));
+    return box;
   }
 
   // ---------- Avertissements ----------
@@ -556,6 +625,7 @@
       };
     });
     return root.SportWarnings.check({
+      blocked: blockedFor(ctx.monday),
       type: ctx.settings.type,
       days: days,
       targetMinutes: week.targetMinutes + days.reduce(function (t, d) { return t + d.renfoMinutes; }, 0),
@@ -563,9 +633,9 @@
     });
   }
 
-  function renderConstraints(constraints) {
+  function renderConstraints(constraints, title) {
     var card = el('section', 'card alerts');
-    card.appendChild(el('h2', 'card-title', 'Ce que ta semaine ne peut pas tenir'));
+    card.appendChild(el('h2', 'card-title', title));
     var list = el('ul');
     constraints.forEach(function (text) { list.appendChild(el('li', '', text)); });
     card.appendChild(list);
@@ -831,8 +901,8 @@
       node.appendChild(more);
     }
 
-    if (ctx.settings.type === 'maintien' && !session.workoutId) {
-      var other = session.sport === 'velo' ? 'trail' : 'velo';
+    var other = session.sport === 'velo' ? 'trail' : 'velo';
+    if (ctx.settings.type === 'maintien' && !session.workoutId && blockedFor(ctx.monday).indexOf(other) < 0) {
       node.appendChild(button('sport-' + session.doneKey, 'btn', 'Passer en ' + SPORTS[other].toLowerCase(), function () {
         root.Store.update(function (s) { s.week.sport[session.doneKey] = other; });
       }));
@@ -1064,9 +1134,12 @@
     ctx.alerts = findAlerts(week, ctx).filter(function (a) { return !(explained && a.id === 'objectif-hors-atteinte'); });
 
     container.appendChild(renderWeekNav(ctx));
+    var injury = readInjury();
+    if (injury) container.appendChild(renderInjury(injury));
     if (mine) container.appendChild(renderMine());
     if (ctx.alerts.length) container.appendChild(renderAlerts(ctx.alerts));
-    if (constraints.length) container.appendChild(renderConstraints(constraints));
+    if (constraints.length) container.appendChild(renderConstraints(constraints,
+      blockedFor(ctx.monday).length ? 'Semaine adaptée à ta blessure' : 'Ce que ta semaine ne peut pas tenir'));
     container.appendChild(renderDashboard(week, ctx));
     container.appendChild(renderSettings(ctx.settings));
     var grid = el('div', 'week');
@@ -1092,6 +1165,7 @@
       var week = buildWeek(ctx);
       return {
         monday: root.Store.get().weekStart,
+        blocked: blockedFor(root.Store.get().weekStart),
         targetMinutes: week.targetMinutes, // endurance seule : ajouter les renfoMinutes des jours pour le total
         pastRun: pastRunMinutes(root.Store.get().weekStart),
         days: week.days,

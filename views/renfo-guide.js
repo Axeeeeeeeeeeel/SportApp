@@ -12,15 +12,17 @@
   function parseDose(dose) {
     var t = String(dose || '').toLowerCase();
     var out = { sets: 1, reps: null, seconds: null, sides: 1, rest: 0 };
-    var rest = /r[ée]cup\S*\s*(\d+)\s*(min|s)(?:\s*(\d+))?/.exec(t);
+    var rest = /r[ée]cup[^\d,]*(\d+)\s*(min|s)(?:\s*(\d+))?/.exec(t);
     if (rest) out.rest = Math.min(600, rest[2] === 'min' ? Number(rest[1]) * 60 + Number(rest[3] || 0) : Number(rest[1]));
     var main = rest ? t.slice(0, rest.index) : t;
-    var m = /(\d+)\s*[x×]\s*(\d+)\s*(s\b|sec|min|reps?)?/.exec(main);
+    // « 1 min 30 » devient « 90 s ».
+    main = main.replace(/(\d+)\s*min\s*(\d+)/, function (all, a, b) { return (Number(a) * 60 + Number(b)) + ' s'; });
+    var m = /(\d+)\s*[x×]\s*(\d+)\s*(s\b|sec|min|reps?|m\b)?/.exec(main);
     if (m) {
       out.sets = Math.max(1, Math.min(20, Number(m[1])));
       if (m[3] === 'min') out.seconds = Number(m[2]) * 60;
       else if (m[3] === 's' || m[3] === 'sec') out.seconds = Number(m[2]);
-      else out.reps = Number(m[2]);
+      else if (m[3] !== 'm') out.reps = Number(m[2]); // des mètres : à valider à la main
     } else {
       var solo = /^\s*(\d+)\s*(min|s\b|sec)/.exec(main);
       if (solo) out.seconds = Number(solo[1]) * (solo[2] === 'min' ? 60 : 1);
@@ -107,7 +109,11 @@
 
   var RESERVES = { '0-1': '0 ou 1 (très dur)', '2': '2 (bien dosé)', '3+': '3 ou plus (facile)' };
 
-  function isDay(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v); }
+  function isDay(v) {
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+    var t = Date.parse(v + 'T12:00:00Z');
+    return !isNaN(t) && new Date(t).toISOString().slice(0, 10) === v;
+  }
   function between(v, min, max) { return typeof v === 'number' && isFinite(v) && v >= min && v <= max; }
 
   function validEntry(e) {
@@ -158,7 +164,7 @@
     if (race) return keep('Course dans les 7 jours : pas de hausse, au plus');
     if (last.reserve === '0-1') return keep('C\'était très dur : reste à');
     var prev = list[list.length - 2];
-    if (!prev || prev.weight !== last.weight || prev.reserve === '0-1' || last.reps < prev.reps || last.sets < prev.sets) {
+    if (!prev || prev.pain || days(prev.date, last.date) > 21 || prev.weight !== last.weight || prev.reserve === '0-1' || last.reps < prev.reps || last.sets < prev.sets) {
       return keep('Confirme encore une fois avant d\'augmenter');
     }
     var step = last.weight < 20 ? 1 : last.weight <= 60 ? 2.5 : 5;
@@ -445,6 +451,16 @@
     startTimer(card, display);
   }
 
+  // En quittant le mode guidé, la séance attend tout de suite.
+  if (root.addEventListener) {
+    root.addEventListener('hashchange', function () {
+      if (root.location.hash === '#renfo-guide') return;
+      stopTimer();
+      if (run) Runner.pause(run.r, Date.now());
+      keepAwake(false);
+    });
+  }
+
   App.registerView({
     id: 'renfo-guide', title: 'Mode guidé', parent: 'renfo', order: 5.1,
     render: function (container) {
@@ -491,7 +507,7 @@
       id: Store.newId('s'), date: draft.date, exercise: draft.exercise.trim().slice(0, 80), sets: number(draft.sets),
       reps: number(draft.reps), weight: draft.weight === '' ? 0 : number(draft.weight), reserve: draft.reserve, pain: !!draft.pain
     };
-    if (!validEntry(e) || e.date > todayIso()) {
+    if (draft.badWeight || !validEntry(e) || e.date > todayIso()) {
       error = 'Vérifie la saisie : exercice, date (pas dans le futur), 1 à 30 séries, 1 à 200 reps, 0 à 500 kg.';
       App.refresh();
       return;
@@ -508,7 +524,11 @@
     i.type = type;
     if (type === 'number') { i.min = 0; i.step = key === 'weight' ? '0.5' : '1'; i.inputMode = 'decimal'; }
     i.value = draft[key];
-    i.addEventListener('input', function () { draft[key] = i.value; });
+    i.addEventListener('input', function () {
+      draft[key] = i.value;
+      // Saisie illisible : le champ se dit vide, ce n'est pas « sans charge ».
+      if (key === 'weight') draft.badWeight = !!(i.validity && i.validity.badInput);
+    });
     return field(id, label, i);
   }
 
@@ -517,9 +537,7 @@
     card.appendChild(el('h2', 'card-title', 'Noter une charge'));
     var form = el('div', 'ch-form');
     var name = input('ch-exercise', 'Exercice', 'exercise', 'text');
-    var box = name.children[1];
-    box.setAttribute('list', 'ch-names');
-    box.addEventListener('change', function () { shown = box.value.trim(); App.refresh(); });
+    name.children[1].setAttribute('list', 'ch-names');
     var dl = el('datalist');
     dl.id = 'ch-names';
     names.forEach(function (n) { option(dl, n, n); });
@@ -593,7 +611,11 @@
       var del = button('ch-del-' + e.id, 'Supprimer', 'btn danger', function () {
         if (!root.confirm('Supprimer la saisie du ' + frDay(e.date) + ' ?')) return;
         Store.update(function (s) {
-          s.strengthLog = arr(s.strengthLog).filter(function (x) { return !obj(x) || x.id !== e.id; });
+          var list = arr(s.strengthLog).slice();
+          for (var i = 0; i < list.length; i++) {
+            if (obj(list[i]) && list[i].id === e.id && list[i].date === e.date) { list.splice(i, 1); break; }
+          }
+          s.strengthLog = list;
         });
       });
       td.appendChild(del);

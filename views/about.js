@@ -121,6 +121,18 @@
         { limits: ['Ta version est faite de copies : changer un réglage ensuite ne la met pas à jour.'] }
       ]),
 
+      section('blessure', 'Blessure : bloquer un sport', [
+        'Dans Semaine, sous les réglages, « Signaler une blessure » permet de bloquer la course à pied, le vélo ou les deux. Un bandeau reste affiché jusqu\'à « Je suis rétabli ».',
+        { list: [
+          'Semaine en cours et suivantes : aucune séance générée dans un sport bloqué. Elles sont remplacées par l\'autre sport, en facile, sans reporter tout le volume ni l\'intensité. Les deux sports bloqués : renfo seulement.',
+          'Le prévu enregistré pour le suivi en tient compte. Les semaines passées ne sont pas recalculées avec le blocage.',
+          'Une séance perso ou de « Ma semaine » dans un sport bloqué reste en place, avec un avertissement.'
+        ] },
+        { limits: [
+          'L\'application ne connaît pas ta blessure et ne donne pas d\'avis médical. Consulte si la douleur dure, et arrête le vélo si le genou fait mal en pédalant.'
+        ] }
+      ]),
+
       section('preferences', 'Préférences de planification', [
         'Les réponses de « Personnalisation des séances » déplacent ou limitent les séances. Sans réponse, le calcul décrit dans « Génération d\'une semaine » s\'applique. Heures, orientation, jour de repos et jours de renfo viennent des réglages de la semaine.',
         { list: [
@@ -340,7 +352,7 @@
   // Sous-onglet -> rubriques. Le premier est l'onglet principal.
   var PAGES = [
     { id: 'apropos', label: 'Zones', sections: ['zones', 'etapes'] },
-    { id: 'apropos-semaine', label: 'Semaine', sections: ['semaine', 'masemaine', 'preferences', 'alertes'] },
+    { id: 'apropos-semaine', label: 'Semaine', sections: ['semaine', 'masemaine', 'preferences', 'blessure', 'alertes'] },
     { id: 'apropos-seances', label: 'Séances', sections: ['charge', 'vitesse', 'renfo', 'export'] },
     { id: 'apropos-suivi', label: 'Suivi', sections: ['realise', 'bilan', 'records', 'forme', 'widgets'] },
     { id: 'apropos-donnees', label: 'Données', sections: ['donnees'] }

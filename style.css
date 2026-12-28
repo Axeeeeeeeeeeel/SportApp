@@ -235,3 +235,8 @@ details p { margin: 4px 0; white-space: pre-line; }
 .target-line { margin: 6px 0; font-variant-numeric: tabular-nums; }
 .mine-banner { border-left: 4px solid var(--accent); }
 .mine-banner a { color: var(--accent-dark); font-weight: 600; }
+.injury-form { margin: 8px 0; }
+.injury-form > summary { font-size: .9rem; color: var(--accent-dark); }
+.injury-form .field { margin: 8px 0; }
+.injury-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-left: 4px solid #d9730d; }
+.injury-banner p { margin: 0; min-width: 0; flex: 1 1 14em; overflow-wrap: anywhere; }
