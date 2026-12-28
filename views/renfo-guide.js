@@ -177,7 +177,7 @@
 
   function isLoaded(name) {
     var n = String(name).toLowerCase();
-    return !/échauffement|sans charge|à vide/.test(n) &&
+    return !/échauffement|sans charge|à vide|sauté|poids du corps/.test(n) &&
       /haltère|barre|machine|poulie|presse|chargé|squat|soulevé|hip thrust|leg |fente bulgare/.test(n);
   }
 
@@ -248,7 +248,14 @@
     arr(root.SPORT_DATA && root.SPORT_DATA.dailyRenfo).forEach(function (r) {
       out.push({ id: 'd:' + r.id, group: 'Renfo quotidien', name: r.name, exercises: r.exercises });
     });
-    bricks.forEach(function (b) { out.push({ id: 'b:' + b.id, group: 'Bouts', name: b.name, exercises: b.exercises }); });
+    arr(root.SPORT_DATA && root.SPORT_DATA.sessions).forEach(function (s) {
+      var ex = [];
+      arr(s.brickIds).forEach(function (id) {
+        bricks.forEach(function (b) { if (b.id === id) ex = ex.concat(b.exercises); });
+      });
+      if (ex.length) out.push({ id: 's:' + s.id, group: 'Séances toutes faites', name: s.name, exercises: ex });
+    });
+    bricks.forEach(function (b) { out.push({ id: 'b:' + b.id, group: 'Blocs', name: b.name, exercises: b.exercises }); });
     return out;
   }
 
@@ -338,6 +345,14 @@
   }
 
   function quit() { stopTimer(); keepAwake(false); run = null; }
+
+  // Ouvre le mode guidé sur une séance donnée, sans la démarrer.
+  api.launch = function (id) {
+    if (run && !run.r.done && !root.confirm('Arrêter la séance guidée en cours ?')) return;
+    quit();
+    choice = id;
+    App.show('renfo-guide');
+  };
 
   function soundToggle() {
     var label = el('label', 'tr-check');

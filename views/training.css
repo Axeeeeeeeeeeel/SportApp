@@ -14,3 +14,9 @@
 .card { min-width: 0; overflow-wrap: anywhere; }
 .tr-category { font-size: 1em; margin: 12px 0 0; }
 .tr-export { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 4px 0; }
+
+/* Charge des genoux d'un bloc ou d'une séance de renfo. */
+.badge[class*="knee-"] { margin-left: 0; }
+.badge.knee-faible { background: #dcefe0; color: #1c5a2b; }
+.badge.knee-modere { background: #fdecc8; color: #7a4a00; }
+.badge.knee-fort { background: #f9d9d9; color: #9b1c22; }

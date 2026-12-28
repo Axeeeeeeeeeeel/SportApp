@@ -1,9 +1,12 @@
 /* SportApp : catalogue des renfos (voir SPEC.md, « Contrat data.js »).
-   Durées en minutes. Les doses incluent la récupération et, si besoin, la mise en route. */
+   Durées en minutes. `knee` : contrainte sur les genoux (faible, modere, fort), estimation de l'application.
+   Les doses incluent la récupération et, si besoin, la mise en route. */
 var SPORT_DATA = {
   dailyRenfo: [
     {
       id: 'quotidien-gainage',
+      knee: 'faible',
+      material: 'tapis',
       areas: ['tronc'],
       name: 'Gainage et tronc',
       duration: 15,
@@ -18,6 +21,8 @@ var SPORT_DATA = {
     },
     {
       id: 'quotidien-pieds',
+      knee: 'faible',
+      material: 'une marche (facultatif)',
       areas: ['chevilles-pieds'],
       name: 'Pieds, chevilles et mollets',
       duration: 18,
@@ -32,6 +37,8 @@ var SPORT_DATA = {
     },
     {
       id: 'quotidien-hanches',
+      knee: 'modere',
+      material: 'élastique, tapis',
       areas: ['hanches', 'mobilite'],
       name: 'Hanches et mobilité',
       duration: 20,
@@ -50,6 +57,8 @@ var SPORT_DATA = {
   bricks: [
     {
       id: 'core',
+      knee: 'faible',
+      material: 'élastique, tapis (roulette facultative)',
       areas: ['tronc'],
       name: 'Core training',
       duration: 20,
@@ -67,6 +76,8 @@ var SPORT_DATA = {
     },
     {
       id: 'periostites',
+      knee: 'faible',
+      material: 'élastique, serviette',
       areas: ['chevilles-pieds'],
       name: 'Prévention périostites',
       duration: 18,
@@ -84,6 +95,8 @@ var SPORT_DATA = {
     },
     {
       id: 'genoux',
+      knee: 'fort',
+      material: 'presse, machines, marche, élastique',
       areas: ['genoux', 'jambes', 'hanches'],
       name: 'Renfo genoux',
       duration: 25,
@@ -101,6 +114,8 @@ var SPORT_DATA = {
     },
     {
       id: 'renfo-velo',
+      knee: 'fort',
+      material: 'haltères, barre, box, poulie, rameur',
       areas: ['jambes', 'hanches', 'tronc', 'haut'],
       name: 'Renfo spécifique vélo',
       duration: 35,
@@ -119,6 +134,8 @@ var SPORT_DATA = {
     },
     {
       id: 'force-velo-salle',
+      knee: 'fort',
+      material: 'barre ou presse, haltères, banc',
       areas: ['jambes', 'hanches'],
       name: 'Force vélo (en salle)',
       duration: 40,
@@ -135,6 +152,8 @@ var SPORT_DATA = {
     },
     {
       id: 'chaine-posterieure',
+      knee: 'modere',
+      material: 'barre, machine, banc lombaire, poulie',
       areas: ['hanches', 'jambes', 'tronc'],
       name: 'Chaîne postérieure en charge',
       duration: 34,
@@ -151,6 +170,8 @@ var SPORT_DATA = {
     },
     {
       id: 'force-trail',
+      knee: 'fort',
+      material: 'barre guidée, haltères, machines',
       areas: ['jambes', 'chevilles-pieds'],
       name: 'Force jambes trail',
       duration: 38,
@@ -168,6 +189,8 @@ var SPORT_DATA = {
     },
     {
       id: 'hanches-fessiers',
+      knee: 'faible',
+      material: 'élastique, tapis',
       areas: ['hanches'],
       name: 'Hanches et fessiers',
       duration: 18,
@@ -184,6 +207,8 @@ var SPORT_DATA = {
     },
     {
       id: 'chevilles-proprio',
+      knee: 'modere',
+      material: 'coussin, balle, élastique',
       areas: ['chevilles-pieds'],
       name: 'Chevilles et proprioception',
       duration: 14,
@@ -199,6 +224,8 @@ var SPORT_DATA = {
     },
     {
       id: 'excentrique-descente',
+      knee: 'fort',
+      material: 'presse, haltères, marche',
       areas: ['jambes', 'genoux', 'chevilles-pieds'],
       name: 'Excentrique descente trail',
       duration: 30,
@@ -216,6 +243,8 @@ var SPORT_DATA = {
     },
     {
       id: 'haut-du-corps',
+      knee: 'faible',
+      material: 'haltères, banc, poulies',
       areas: ['haut'],
       name: 'Haut du corps',
       duration: 30,
@@ -233,6 +262,8 @@ var SPORT_DATA = {
     },
     {
       id: 'mobilite',
+      knee: 'modere',
+      material: 'tapis',
       areas: ['mobilite'],
       name: 'Mobilité et relâchement',
       duration: 12,
@@ -245,7 +276,210 @@ var SPORT_DATA = {
         { name: 'Étirement ischios allongé', dose: '2 x 45 s par côté, récup 10 s' },
         { name: 'Posture de l\'enfant', dose: '2 x 60 s, récup 10 s' }
       ]
+    },
+    {
+      id: 'bloc-gainage',
+      knee: 'faible',
+      material: 'tapis',
+      areas: ['tronc'],
+      name: 'Bloc gainage et dos',
+      duration: 10,
+      goal: 'Tronc stable et dos solide, sans charge.',
+      legLoad: 'faible',
+      lieu: 'partout',
+      exercises: [
+        { name: 'Planche frontale', dose: '3 x 30 s, récup 20 s' },
+        { name: 'Planche latérale', dose: '3 x 15 s par côté, récup 10 s' },
+        { name: 'Bird dog', dose: '2 x 5 reps par côté, récup 20 s' },
+        { name: 'Pont fessier', dose: '2 x 10 reps, récup 30 s' }
+      ]
+    },
+    {
+      id: 'bloc-hanches',
+      knee: 'faible',
+      material: 'tapis, élastique',
+      areas: ['hanches'],
+      name: 'Bloc hanches sans flexion profonde',
+      duration: 12,
+      goal: 'Fessiers et stabilité du bassin, genoux peu sollicités.',
+      legLoad: 'faible',
+      lieu: 'partout',
+      exercises: [
+        { name: 'Clamshell avec élastique', dose: '1 x 15 reps par côté, récup 20 s' },
+        { name: 'Abduction de hanche couché sur le côté', dose: '2 x 12 reps par côté, récup 30 s' },
+        { name: 'Extension de hanche à plat ventre', dose: '2 x 12 reps par côté, récup 30 s' },
+        { name: 'Fire hydrant', dose: '1 x 10 reps par côté, récup 30 s' },
+        { name: 'Donkey kick', dose: '1 x 10 reps par côté, récup 30 s' }
+      ]
+    },
+    {
+      id: 'bloc-mollets-pieds',
+      knee: 'faible',
+      material: 'serviette, une marche (facultatif)',
+      areas: ['chevilles-pieds'],
+      name: 'Bloc mollets, pieds et chevilles',
+      duration: 12,
+      goal: 'Appuis et mollets pour les sentiers.',
+      legLoad: 'faible',
+      lieu: 'partout',
+      exercises: [
+        { name: 'Montées sur pointes jambes tendues', dose: '2 x 10 reps, récup 45 s' },
+        { name: 'Montées sur pointes genou fléchi (soléaire)', dose: '2 x 10 reps, récup 45 s' },
+        { name: 'Relevés de pointes de pieds dos au mur', dose: '2 x 10 reps, récup 45 s' },
+        { name: 'Ramassage de serviette avec les orteils', dose: '1 x 45 s par pied, récup 20 s' },
+        { name: 'Équilibre sur une jambe', dose: '3 x 30 s par côté, récup 15 s' }
+      ]
+    },
+    {
+      id: 'bloc-genou-doux',
+      knee: 'faible',
+      material: 'tapis',
+      areas: ['genoux', 'hanches'],
+      name: 'Bloc jambe tendue (genou ménagé)',
+      duration: 15,
+      goal: 'Entretenir cuisses et hanches sans plier le genou sous charge. Ce n\'est pas un traitement : arrête si douleur.',
+      legLoad: 'faible',
+      lieu: 'partout',
+      exercises: [
+        { name: 'Élévation de jambe tendue', dose: '3 x 10 reps par côté, récup 30 s' },
+        { name: 'Extension de hanche à plat ventre', dose: '2 x 10 reps par côté, récup 30 s' },
+        { name: 'Abduction de hanche couché sur le côté', dose: '2 x 10 reps par côté, récup 30 s' },
+        { name: 'Adduction de hanche couché sur le côté', dose: '2 x 10 reps par côté, récup 30 s' }
+      ]
+    },
+    {
+      id: 'bloc-force-velo',
+      knee: 'fort',
+      material: 'barre guidée, presse, poulie, haltères',
+      areas: ['jambes', 'hanches'],
+      name: 'Bloc force lourde cycliste',
+      duration: 30,
+      goal: 'Force maximale : monter vite, descendre lentement. Charges lourdes, à aborder progressivement.',
+      legLoad: 'fort',
+      lieu: 'salle',
+      exercises: [
+        { name: 'Échauffement : vélo doux', dose: '5 min' },
+        { name: 'Demi-squat à la barre guidée', dose: '3 x 8 reps, récup 2 min' },
+        { name: 'Presse à cuisses une jambe', dose: '3 x 8 reps par côté, récup 2 min' },
+        { name: 'Flexion de hanche une jambe à la poulie', dose: '3 x 8 reps par côté, récup 2 min' },
+        { name: 'Mollets debout chargés', dose: '3 x 8 reps, récup 2 min' }
+      ]
+    },
+    {
+      id: 'bloc-jambes-trail',
+      knee: 'fort',
+      material: 'barre, haltères, box',
+      areas: ['jambes', 'chevilles-pieds'],
+      name: 'Bloc jambes coureur avec charges',
+      duration: 25,
+      goal: 'Force générale pour la montée et les relances. Arrête la série quand le mouvement ralentit.',
+      legLoad: 'fort',
+      lieu: 'salle',
+      exercises: [
+        { name: 'Échauffement : vélo doux', dose: '5 min' },
+        { name: 'Squat ou presse à cuisses', dose: '3 x 8 reps, récup 90 s' },
+        { name: 'Soulevé de terre roumain', dose: '2 x 8 reps, récup 90 s' },
+        { name: 'Fente latérale', dose: '2 x 8 reps par côté, récup 60 s' },
+        { name: 'Step-up sur box avec haltères', dose: '2 x 8 reps par côté, récup 60 s' },
+        { name: 'Mollets debout chargés', dose: '2 x 10 reps, récup 60 s' }
+      ]
+    },
+    {
+      id: 'bloc-ischios',
+      knee: 'modere',
+      material: 'barre, machine, banc lombaire',
+      areas: ['hanches', 'jambes', 'tronc'],
+      name: 'Bloc arrière de cuisse et dos',
+      duration: 18,
+      goal: 'Ischios, fessiers et lombaires.',
+      legLoad: 'fort',
+      lieu: 'salle',
+      exercises: [
+        { name: 'Échauffement : vélo doux', dose: '5 min' },
+        { name: 'Soulevé de terre roumain', dose: '3 x 8 reps, récup 90 s' },
+        { name: 'Leg curl à la machine', dose: '3 x 10 reps, récup 60 s' },
+        { name: 'Extensions lombaires au banc', dose: '3 x 10 reps, récup 60 s' }
+      ]
+    },
+    {
+      id: 'bloc-excentrique',
+      knee: 'fort',
+      material: 'banc, marche, haltères',
+      areas: ['jambes', 'genoux'],
+      name: 'Bloc freinage en descente',
+      duration: 18,
+      goal: 'Excentrique court pour les descentes. Courbatures possibles : pas avant une course ou une séance clé.',
+      legLoad: 'fort',
+      lieu: 'salle',
+      exercises: [
+        { name: 'Échauffement : vélo doux', dose: '5 min' },
+        { name: 'Fente bulgare', dose: '2 x 6 reps par côté, récup 90 s' },
+        { name: 'Step-down lent avec haltères (descente 3 s)', dose: '2 x 6 reps par côté, récup 60 s' },
+        { name: 'Nordic curl assisté', dose: '2 x 5 reps, récup 90 s' }
+      ]
+    },
+    {
+      id: 'bloc-plyo',
+      knee: 'fort',
+      material: 'petite marche',
+      areas: ['jambes', 'chevilles-pieds'],
+      name: 'Bloc pliométrie (sauts)',
+      duration: 12,
+      goal: 'Réactivité et puissance. Sol souple, seulement sans aucune douleur.',
+      legLoad: 'fort',
+      lieu: 'partout',
+      exercises: [
+        { name: 'Squat sauté', dose: '2 x 8 reps, récup 90 s' },
+        { name: 'Sauts latéraux (patineur)', dose: '2 x 8 reps par côté, récup 90 s' },
+        { name: 'Sauts sur une jambe', dose: '2 x 10 reps par côté, récup 60 s' },
+        { name: 'Saut en contrebas d\'une marche', dose: '2 x 5 reps, récup 90 s' }
+      ]
+    },
+    {
+      id: 'bloc-retour-calme',
+      knee: 'faible',
+      material: 'tapis, un appui',
+      areas: ['mobilite'],
+      name: 'Bloc étirements de fin',
+      duration: 8,
+      goal: 'Finir au calme.',
+      legLoad: 'faible',
+      lieu: 'partout',
+      exercises: [
+        { name: 'Étirement des mollets', dose: '2 x 30 s par côté, récup 10 s' },
+        { name: 'Étirement ischios allongé', dose: '2 x 30 s par côté, récup 10 s' },
+        { name: 'Étirement du quadriceps debout', dose: '2 x 30 s par côté, récup 10 s' },
+        { name: 'Genou vers la poitrine', dose: '2 x 30 s par côté, récup 10 s' }
+      ]
     }
+  ],
+
+  // Séances complètes toutes faites : des blocs ci-dessus, dans l'ordre (voir renfo-sources.md).
+  sessions: [
+    { id: 's-genoux-epargnes', sport: 'Trail et vélo', name: 'Genoux ménagés : hanches, tronc, pieds',
+      goal: 'Garder du renfo sans plier le genou sous charge.',
+      brickIds: ['bloc-hanches', 'bloc-gainage', 'bloc-mollets-pieds', 'bloc-retour-calme'] },
+    { id: 's-genoux-haut', sport: 'Trail et vélo', name: 'Genoux ménagés : haut du corps et tronc',
+      goal: 'Une heure en salle en laissant les genoux tranquilles.',
+      brickIds: ['haut-du-corps', 'bloc-gainage', 'bloc-genou-doux'] },
+    { id: 's-velo-force', sport: 'Vélo', name: 'Force cycliste complète',
+      goal: 'Force lourde des jambes puis tronc, en période de préparation.',
+      brickIds: ['bloc-force-velo', 'bloc-gainage', 'bloc-retour-calme'] },
+    { id: 's-velo-tronc', sport: 'Vélo', name: 'Force cycliste et core',
+      goal: 'Jambes lourdes et gainage dynamique.',
+      brickIds: ['bloc-force-velo', 'core'] },
+    { id: 's-trail-force', sport: 'Trail', name: 'Force trail complète',
+      goal: 'Jambes chargées, appuis et tronc.',
+      brickIds: ['bloc-jambes-trail', 'bloc-mollets-pieds', 'bloc-gainage'] },
+    { id: 's-trail-descente', sport: 'Trail', name: 'Descentes : excentrique et stabilité',
+      goal: 'Préparer les cuisses au freinage.',
+      brickIds: ['bloc-excentrique', 'bloc-hanches', 'bloc-retour-calme'] },
+    { id: 's-trail-plyo', sport: 'Trail', name: 'Pliométrie et stabilité',
+      goal: 'Réactivité du pied et du bassin.',
+      brickIds: ['bloc-plyo', 'bloc-hanches', 'bloc-gainage'] },
+    { id: 's-arriere', sport: 'Trail et vélo', name: 'Arrière de cuisse, fessiers et dos',
+      goal: 'Chaîne postérieure pour monter et tenir la position.',
+      brickIds: ['bloc-ischios', 'bloc-hanches', 'bloc-gainage'] }
   ]
 };
 

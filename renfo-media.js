@@ -101,6 +101,20 @@
     'Extension triceps à la poulie': ['46,12 46,22 46,44 48,34 58,27 46,58 46,72', '46,12 46,22 46,44 48,34 54,45 46,58 46,72', 'line:76,2-76,72 line:h-76,4', 'Coudes collés au corps.'],
     'Face pull à la poulie': ['44,16 43,26 42,46 56,26 68,26 46,59 48,72 36,59 32,72', '44,16 43,26 42,46 32,18 50,16 46,59 48,72 36,59 32,72', 'line:86,4-86,72 line:h-86,20', 'Tire vers le visage, coudes hauts.'],
     'Étirement ischios allongé': ['14,66 23,68 45,68 36,58 50,52 56,56 66,72 50,68 68,70', '14,66 23,68 45,68 36,52 51,40 54,46 62,24 58,62 66,72', 'band:h-f', 'Dos au sol, jambe tendue sans forcer.'],
+    'Abduction de hanche couché sur le côté': ['16,58 26,62 50,68 30,70 18,66 66,69 82,70 66,66 82,62', '16,58 26,62 50,68 30,70 18,66 66,69 82,70 64,56 78,44', '', 'Couché sur le côté, lève la jambe du dessus tendue.'],
+    'Adduction de hanche couché sur le côté': ['16,58 26,62 50,68 30,70 18,66 66,70 82,71 56,52 68,72', '16,58 26,62 50,68 30,70 18,66 66,63 82,58 56,52 68,72', '', 'Lève la jambe du dessous, l\'autre pied posé devant.'],
+    'Extension de hanche à plat ventre': ['18,66 27,68 50,68 26,70 16,68 66,69 84,70', '18,66 27,68 50,68 26,70 16,68 66,60 80,50 66,69 84,70', '', 'Serre le fessier, sans cambrer.'],
+    'Élévation de jambe tendue': ['14,66 23,68 46,68 34,70 45,70 62,69 80,70 58,54 66,70', '14,66 23,68 46,68 34,70 45,70 60,58 74,48 58,54 66,70', '', 'Cuisse contractée, genou tendu.'],
+    'Donkey kick': [QUAD, '24,36 33,42 58,44 33,56 33,70 74,40 74,24 58,70 74,70 35,56 36,70', '', 'Pousse le talon vers le plafond, bassin fixe.'],
+    'Demi-squat à la barre guidée': [STAND, '54,20 51,29 43,48 60,40 54,30 56,60 52,72', 'line:30,4-30,72 bar@s', 'Descends à mi-course, remonte vite.'],
+    'Flexion de hanche une jambe à la poulie': [STAND + ' 50,58 50,72', '50,12 50,22 50,44 51,33 52,43 66,44 64,60 50,58 50,72', 'line:14,40-14,72 line:14,68-f', 'Monte le genou contre la résistance du câble.'],
+    'Fente latérale': ['50,14 50,24 50,46 44,34 56,36 44,59 40,72 56,59 60,72', '40,22 42,32 46,52 36,42 50,42 28,60 30,72 62,62 78,72', '', 'Vue de face : un genou fléchi, l\'autre jambe tendue.'],
+    'Squat sauté': [SQUAT, '50,4 50,14 50,36 44,24 40,12 52,50 50,64', '', 'Saute haut, réception souple.'],
+    'Sauts latéraux (patineur)': ['36,22 38,32 36,50 28,40 22,46 30,62 34,72 50,58 62,62', '64,22 62,32 64,50 72,40 78,46 70,62 66,72 50,58 38,62', '', 'D\'un pied sur l\'autre, réception stable.'],
+    'Sauts sur une jambe': ['50,14 50,24 48,46 58,34 62,26 56,60 50,72 40,56 30,52', '54,6 54,16 52,38 62,26 66,18 58,52 54,66 44,48 34,44', '', 'Petits sauts toniques, genou souple.'],
+    'Saut en contrebas d\'une marche': ['34,6 34,16 34,38 36,27 38,37 36,50 34,62', '60,28 58,37 48,54 66,42 74,38 64,58 58,72', 'box:22,62,20,10', 'Tombe de la marche, amortis des deux pieds.'],
+    'Étirement du quadriceps debout': ['50,12 50,22 50,44 44,36 38,46 50,58 50,72 52,58 40,46 60,34 70,36', '', 'line:72,10-72,72 line:44,36-40,46', 'Talon vers la fesse, genoux serrés.'],
+    'Genou vers la poitrine': ['14,66 23,68 46,68 30,60 42,54 36,52 48,60 62,69 80,70', '', '', 'Sur le dos, ramène un genou avec les mains.'],
     'Posture de l\'enfant': ['26,66 36,62 60,58 22,68 8,70 46,70 66,70', '', '', 'Fesses vers les talons, respire.']
   };
 

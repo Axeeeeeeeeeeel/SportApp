@@ -10,6 +10,7 @@
   var errors = [];                // erreurs de la séance
   var brickErrors = [];
   var source = '';                // bout choisi comme point de départ
+  var browsing = false;           // liste des blocs dépliée
   var sessionBase = JSON.stringify(session);  // états tels qu'ouverts : détectent les saisies
   var brickBase = '';             // non enregistrées
 
@@ -151,22 +152,17 @@
       return [b.id, b.name + ' (' + App.formatMinutes(b.duration) + ', ' + Workouts.LIEUX[b.lieu] + ')' +
         (isCustom(b.id) ? ' · perso' : '')];
     }), pick, function (v) { pick = v; }));
-    add.appendChild(button('mk-add', 'Ajouter', 'btn', function () {
-      if (!pick) return;
-      message = '';
-      errors = [];
-      // La semaine coche chaque bout une seule fois : pas de doublon ici non plus.
-      if (session.brickIds.indexOf(pick) >= 0) errors = ['Ce bout est déjà dans la séance.'];
-      else session.brickIds.push(pick);
-      App.refresh();
-    }, !known.length));
+    add.appendChild(button('mk-add', 'Ajouter', 'btn', function () { addBrick(pick); }, !known.length));
     card.appendChild(add);
+    card.appendChild(browser(known));
 
     var chosen = session.brickIds.map(function (id) { return find(known, id); });
     var total = chosen.reduce(function (n, b) { return n + (b ? b.duration : 0); }, 0);
     var sum = el('p', 'meta', 'Durée totale : ' + App.formatMinutes(total) + ' (repère ≈ 1 h)');
     sum.setAttribute('aria-live', 'polite');
     card.appendChild(sum);
+    var found = chosen.filter(Boolean);
+    if (found.length) card.appendChild(window.RenfoInfo.kneeBadge(window.RenfoInfo.kneeOf(found)));
     if (chosen.length && total < 45) card.appendChild(el('p', 'warn', 'Séance courte : moins de 45 min.'));
     if (total > 75) card.appendChild(el('p', 'warn', 'Séance longue : plus de 75 min.'));
 
@@ -205,6 +201,40 @@
     return card;
   }
 
+  function addBrick(id) {
+    if (!id) return;
+    message = '';
+    errors = [];
+    // La semaine coche chaque bout une seule fois : pas de doublon ici non plus.
+    if (session.brickIds.indexOf(id) >= 0) errors = ['Ce bout est déjà dans la séance.'];
+    else session.brickIds.push(id);
+    App.refresh();
+  }
+
+  // Blocs d'abord, avec but, matériel, durée et genoux, pour choisir sans les connaître par cœur.
+  function browser(known) {
+    var d = el('details');
+    d.open = browsing;
+    d.addEventListener('toggle', function () { browsing = d.open; });
+    d.appendChild(el('summary', '', 'Parcourir les blocs'));
+    known.slice().sort(function (a, b) {
+      return (a.id.indexOf('bloc-') === 0 ? 0 : 1) - (b.id.indexOf('bloc-') === 0 ? 0 : 1);
+    }).forEach(function (b) {
+      var block = el('div', 'tr-block');
+      block.appendChild(el('strong', '', b.name));
+      block.appendChild(el('p', 'meta', App.formatMinutes(b.duration) + ' · ' + Workouts.LIEUX[b.lieu] +
+        (b.material ? ' · ' + b.material : '')));
+      if (b.goal) block.appendChild(el('p', 'meta', b.goal));
+      block.appendChild(window.RenfoInfo.kneeBadge(b.knee));
+      var inside = session.brickIds.indexOf(b.id) >= 0;
+      var row = el('div', 'tr-actions');
+      row.appendChild(button('mk-add-' + b.id, inside ? 'Ajouté' : 'Ajouter', 'btn', function () { addBrick(b.id); }, inside));
+      block.appendChild(row);
+      d.appendChild(block);
+    });
+    return d;
+  }
+
   function loadTemplate(id) {
     if (sessionDirty() && !window.confirm('Abandonner la séance de renfo en cours, sans l\'enregistrer ?')) return;
     var t = id && find(templates(), id);
@@ -233,6 +263,8 @@
       duration: b && typeof b.duration === 'number' ? String(b.duration) : '',
       lieu: b ? text(b.lieu) : 'partout',
       legLoad: b ? text(b.legLoad) : 'faible',
+      knee: b ? text(b.knee) : '',
+      material: b ? text(b.material) : '',
       goal: b ? text(b.goal) : '',
       areas: b ? arr(b.areas).filter(function (a) { return Object.prototype.hasOwnProperty.call(Workouts.AREAS, a); }) : [],
       exercises: b && arr(b.exercises).length ? b.exercises.map(exercise) : [exercise()]
@@ -255,6 +287,8 @@
         return { name: e.name.trim(), dose: e.dose.trim() };
       })
     };
+    if (brick.knee) saved.knee = brick.knee;
+    if (brick.material.trim()) saved.material = brick.material.trim().slice(0, 120);
     brickErrors = Workouts.validateBrick(saved);
     message = '';
     if (brickErrors.length) { App.refresh(); return; }
@@ -307,7 +341,10 @@
     }), d.lieu, function (v) { d.lieu = v; }));
     form.appendChild(select('bk-load', 'Charge sur les jambes', [['faible', 'Faible'], ['fort', 'Forte']], d.legLoad,
       function (v) { d.legLoad = v; }));
+    form.appendChild(select('bk-knee', 'Charge des genoux', [['', 'Non renseigné'], ['faible', 'Faible'], ['modere', 'Modérée'], ['fort', 'Forte']],
+      d.knee, function (v) { d.knee = v; }));
     card.appendChild(form);
+    card.appendChild(input('bk-material', 'Matériel', d.material, function (v) { d.material = v; }, 'text', 'tr-wide'));
     card.appendChild(input('bk-goal', 'Objectif', d.goal, function (v) { d.goal = v; }, 'textarea', 'tr-wide'));
 
     var set = el('fieldset', 'tr-block');
