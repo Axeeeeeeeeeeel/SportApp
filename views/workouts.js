@@ -12,6 +12,8 @@
   var notice = '';        // message général
   var messages = {};      // message par séance (id -> texte)
   var picked = {};        // jour choisi par séance (id -> '0'..'6')
+  var openKeys = {};      // groupes et fiches de la base restés ouverts
+  var query = '';         // recherche dans la base
 
   function isObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
   function el(tag, cls, text) { return App.el(tag, cls, text); }
@@ -536,6 +538,179 @@
     return card;
   }
 
+  /* ---------- Base de séances (library.js) ---------- */
+
+  var BASE_SPORTS = { velo: 'Vélo', trail: 'Trail / course' };
+
+  function plain(text) {
+    return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  // Même recherche que « Personnalisation » si elle est là.
+  function searchBase(q) {
+    var list = typeof SessionLibrary === 'undefined' ? [] : SessionLibrary;
+    if (typeof MyWeek !== 'undefined' && MyWeek.search) return MyWeek.search(list, { q: q });
+    var words = plain(q).split(/\s+/).filter(Boolean);
+    return list.filter(function (s) {
+      var text = plain([s.name, s.category, s.objective, BASE_SPORTS[s.sport]].join(' '));
+      return words.every(function (w) { return text.indexOf(w) >= 0; });
+    });
+  }
+
+  function isBlocked(sport) {
+    var state = Store.get();
+    var injury = state.injury;
+    return isObject(injury) && Array.isArray(injury.blocked) && injury.blocked.indexOf(sport) >= 0 &&
+      (state.weekStart || Store.mondayOf()) >= Store.mondayOf();
+  }
+
+  // Groupe repliable dont le contenu n'est construit qu'à la première ouverture.
+  function group(key, label, cls, forced, fill) {
+    var node = el('details', cls);
+    node.open = forced || !!openKeys[key];
+    var head = el('summary', '', label);
+    head.id = 'seances-sum-' + key;
+    node.appendChild(head);
+    var done = false;
+    function build() {
+      if (done) return;
+      done = true;
+      fill(node);
+    }
+    if (node.open) build();
+    node.addEventListener('toggle', function () {
+      if (!forced) openKeys[key] = node.open;
+      if (node.open) build();
+    });
+    return node;
+  }
+
+  function copyId(s) { return 'w-base-' + s.id; }
+
+  // La copie dans « mes séances » : créée une fois, ensuite c'est elle (même modifiée) qui sert.
+  function ownCopy(s) {
+    var found = workouts().filter(function (w) { return w.id === copyId(s); })[0];
+    if (found) return { workout: found, created: false };
+    var w = {
+      id: copyId(s), name: s.name, sport: s.sport, key: false, notes: '', objective: s.objective,
+      description: s.description, steps: copy(s.steps)
+    };
+    return { workout: w, created: true };
+  }
+
+  function store(w) {
+    Store.update(function (state) {
+      if (!Array.isArray(state.workouts)) state.workouts = [];
+      state.workouts = state.workouts.filter(function (item) { return !isObject(item) || item.id !== w.id; });
+      state.workouts.push(w);
+    });
+  }
+
+  function copyFromBase(s) {
+    var own = ownCopy(s);
+    var key = 'lib-' + s.id;
+    if (!own.created) {
+      messages[key] = 'Elle est déjà dans tes séances.';
+      App.refresh();
+      return;
+    }
+    messages[key] = 'Copiée dans tes séances : tu peux la modifier.';
+    store(own.workout);
+  }
+
+  function addFromBase(s, day) {
+    var own = ownCopy(s);
+    var key = 'lib-' + s.id;
+    var when = DAYS[day].toLowerCase() + ' ' + dayDate(day);
+    if (addedIds(Store.get(), day).indexOf(own.workout.id) >= 0) {
+      messages[key] = 'Elle est déjà ajoutée au ' + when + '.';
+      App.refresh();
+      return;
+    }
+    if (own.created) store(own.workout);
+    setAdded(own.workout, day, true);
+    messages[key] = 'Ajoutée au ' + when + (own.created ? ' (et copiée dans tes séances).' : '.');
+    App.refresh();
+  }
+
+  function fillSheet(box, s) {
+    var key = 'lib-' + s.id;
+    if (isBlocked(s.sport)) box.appendChild(el('p', 'warn', 'Sport bloqué par ta blessure.'));
+    var session = { sport: s.sport, duration: s.duration, objective: s.objective, steps: s.steps };
+    var shared = typeof WeekPlan !== 'undefined' && WeekPlan.detail ? WeekPlan.detail(session) : null;
+    if (shared) box.appendChild(shared);
+    else {
+      box.appendChild(el('p', 'tr-lines', 'Objectif : ' + s.objective));
+      box.appendChild(el('p', 'tr-lines', Workouts.describe(s)));
+    }
+    box.appendChild(el('p', 'meta tr-lines', s.description));
+
+    var form = el('div', 'tr-form');
+    var options = DAYS.map(function (d, i) { return [String(i), d + ' ' + dayDate(i)]; });
+    form.appendChild(field('seances-day-' + key, 'Jour (' + weekLabel() + ')', select(options, picked[key] || '0',
+      function (v) { picked[key] = v; })));
+    form.appendChild(button('seances-addday-' + key, 'Ajouter à ce jour', '', function () {
+      addFromBase(s, Number(picked[key] || 0));
+    }));
+    form.appendChild(button('seances-copy-' + s.id, 'Copier dans mes séances', '', function () { copyFromBase(s); }));
+    box.appendChild(form);
+
+    if (messages[key]) {
+      var msg = el('p', 'meta', messages[key]);
+      msg.setAttribute('role', 'status');
+      box.appendChild(msg);
+    }
+    var downloads = renderExport({ id: key, name: s.name, sport: s.sport, steps: s.steps });
+    if (downloads) box.appendChild(downloads);
+  }
+
+  function fillBase(box) {
+    box.textContent = '';
+    var found = searchBase(query);
+    var searching = !!query.trim();
+    var count = el('p', 'meta', found.length + (found.length > 1 ? ' séances' : ' séance'));
+    count.setAttribute('role', 'status');
+    box.appendChild(count);
+    Object.keys(BASE_SPORTS).forEach(function (sport) {
+      var list = found.filter(function (s) { return s.sport === sport; });
+      if (!list.length) return;
+      var label = BASE_SPORTS[sport] + ' (' + list.length + ')' + (isBlocked(sport) ? ' · bloqué : blessure' : '');
+      box.appendChild(group(sport, label, 'tr-sport', searching, function (into) {
+        var themes = [];
+        list.forEach(function (s) { if (themes.indexOf(s.category) < 0) themes.push(s.category); });
+        themes.forEach(function (theme) {
+          var same = list.filter(function (s) { return s.category === theme; });
+          var key = sport + '-' + plain(theme).replace(/[^a-z0-9]+/g, '-');
+          into.appendChild(group(key, theme + ' (' + same.length + ')', 'tr-theme', searching, function (cards) {
+            same.forEach(function (s) {
+              var load = Workouts.load(s.steps, s.sport);
+              var title = s.name + ' · ' + App.formatMinutes(s.duration) + ' · charge ' + load.score + ' (' + load.label + ')';
+              cards.appendChild(group('lib-' + s.id, title, 'tr-sheet ' + s.sport, false,
+                function (sheet) { fillSheet(sheet, s); }));
+            });
+          }));
+        });
+      }));
+    });
+  }
+
+  function renderBase() {
+    var total = searchBase('').length;
+    if (!total) return null;
+    var card = el('section', 'card');
+    card.appendChild(el('h2', 'card-title', 'Base de séances (' + total + ')'));
+    var list = el('div');
+    var search = input('search', query, function (v) {
+      if (v === query) return;
+      query = v;
+      fillBase(list);
+    });
+    card.appendChild(field('seances-search', 'Rechercher', search, 'tr-wide'));
+    card.appendChild(list);
+    fillBase(list);
+    return card;
+  }
+
   function render(container) {
     var top = el('div', 'row');
     top.appendChild(button('seances-new', 'Créer une séance', 'primary', function () {
@@ -551,6 +726,8 @@
 
     if (draft) container.appendChild(renderEditor());
     container.appendChild(renderModels());
+    var base = renderBase();
+    if (base) container.appendChild(base);
 
     var list = workouts();
     if (!list.length) {

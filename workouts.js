@@ -213,7 +213,7 @@
 
   // Séance de vitesse à pied : même échauffement et même retour au calme partout.
   function speed(name, notes, list) {
-    return model('Vitesse', name, 'trail', true, notes,
+    return model('Fractionné', name, 'trail', true, notes,
       [step(1, 20, 'Z2', 'Échauffement, gammes et lignes droites')].concat(list, [step(1, 10, 'Z1', 'Retour au calme')]));
   }
 
@@ -230,9 +230,9 @@
       dist(1, 600, 'Z5', 'Descente', 1.5), dist(1, 400, 'Z5', 'Descente', 1), dist(1, 200, 'Z5', 'Descente')]),
     speed('Course : 30/30', 'Deux séries de dix 30/30, récupération en trottinant.', [
       step(10, 0.5, 'Z5', 'Série 1', 0.5), step(1, 3, 'Z1', 'Récupération'), step(10, 0.5, 'Z5', 'Série 2', 0.5)]),
-    model('Vitesse', 'Vélo : sprints', 'velo', true, 'Sprints à fond, à l\'effort et non aux watts de zone. Récupère complètement.', [
+    model('Fractionné', 'Vélo : sprints', 'velo', true, 'Sprints à fond, à l\'effort et non aux watts de zone. Récupère complètement.', [
       step(1, 20, 'Z2', 'Échauffement'), step(8, 0.25, 'Z5', 'Sprint', 3), step(1, 15, 'Z1', 'Retour au calme')]),
-    model('Vitesse', 'Vélo : 30/30 VO2max', 'velo', true, 'Deux séries de dix 30/30.', [
+    model('Fractionné', 'Vélo : 30/30 VO2max', 'velo', true, 'Deux séries de dix 30/30.', [
       step(1, 20, 'Z2', 'Échauffement'), step(10, 0.5, 'Z5', 'Série 1', 0.5), step(1, 5, 'Z1', 'Récupération'),
       step(10, 0.5, 'Z5', 'Série 2', 0.5), step(1, 15, 'Z1', 'Retour au calme')]),
     model('Endurance', 'Vélo : endurance', 'velo', false, 'Cadence souple, on doit pouvoir parler.', [
