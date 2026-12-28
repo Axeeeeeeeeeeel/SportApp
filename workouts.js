@@ -83,7 +83,7 @@
         if (workout.sport !== 'trail') errors.push(p + 'la distance est réservée à la course, saisis une durée.');
         if (s.minutes !== undefined) errors.push(p + 'choisis une durée ou une distance, pas les deux.');
         if (!isNumber(s.meters, 50, 20000) || s.meters % 1 !== 0) errors.push(p + 'distance entre 50 et 20000 mètres (nombre entier).');
-      } else if (!isNumber(s.minutes, 0.25, 600)) errors.push(p + 'durée entre 0,25 et 600 minutes.');
+      } else if (!isNumber(s.minutes, 1 / 6, 600)) errors.push(p + 'durée entre 10 secondes et 600 minutes.');
       if (ZONES.indexOf(s.zone) < 0) errors.push(p + 'zone de Z1 à Z5.');
       if (!isText(s.label, 80)) errors.push(p + 'intitulé de 80 caractères au plus.');
       if (s.phase !== undefined && !has(PHASES, s.phase)) errors.push(p + 'rôle inconnu.');

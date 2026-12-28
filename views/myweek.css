@@ -14,6 +14,15 @@
 .mw-follow { font-weight: 700; }
 .mw-week-total { font-weight: 700; margin: 6px 0; }
 
+.mw-base { margin: 8px 0 12px; }
+.mw-base > summary { font-size: 1.05rem; }
+.mw-base .field { margin: 6px 0; }
+.mw-base input, .mw-base select { width: 100%; min-width: 0; }
+.mw-base details > summary { padding: 4px 0; }
+.mw-sport { margin: 12px 0 2px; }
+.mw-category { margin: 8px 0 0; font-weight: 600; }
+.mw-pool { min-width: 0; overflow-wrap: anywhere; }
+
 @media (max-width: 760px) {
   .mw-layout { grid-template-columns: minmax(0, 1fr); }
 }

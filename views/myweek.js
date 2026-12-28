@@ -14,6 +14,7 @@
   var poolOpen = true;
   var status = '';      // dernier déplacement, annoncé aux lecteurs d'écran
   var dragged = null;   // { pool: clé } ou { day, uid }
+  var baseFilter = { q: '', sport: '', category: '' }; // recherche dans la base de séances
 
   // ---------- Logique (sans DOM) ----------
 
@@ -182,6 +183,44 @@
     return out;
   }
 
+  // ---------- Base de séances (library.js) ----------
+
+  function plain(text) {
+    return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  // Copie autonome d'une séance de la base. Les phrases sur l'échauffement et le retour au calme sont ôtées.
+  function baseItem(s) {
+    var notes = (String(s.description || '').match(/[^.!?\n]+[.!?]*/g) || []).filter(function (part) {
+      return !/echauff|retour au calme/.test(plain(part));
+    }).join('').trim();
+    return sessionItem({ title: s.name, sport: s.sport, duration: s.duration, steps: s.steps,
+      objective: s.objective, notes: notes });
+  }
+
+  // Vélo puis trail, puis catégorie et nom ; filtrée par sport, catégorie et mots cherchés.
+  function search(list, filter) {
+    var f = filter || {};
+    var words = plain(f.q).split(/\s+/).filter(Boolean);
+    var order = { velo: 0, trail: 1 };
+    return (Array.isArray(list) ? list : []).filter(function (s) {
+      if (!isObject(s) || !s.id || !s.name || !(s.sport in order) || !(s.duration > 0) || !Array.isArray(s.steps)) return false;
+      if (f.sport && s.sport !== f.sport) return false;
+      if (f.category && String(s.category) !== f.category) return false;
+      var text = plain([s.name, s.category, s.objective, SPORTS[s.sport]].join(' '));
+      return words.every(function (w) { return text.indexOf(w) >= 0; });
+    }).sort(function (a, b) {
+      return order[a.sport] - order[b.sport] || String(a.category).localeCompare(String(b.category), 'fr') ||
+        a.duration - b.duration || String(a.name).localeCompare(String(b.name), 'fr', { numeric: true });
+    });
+  }
+
+  // Sports bloqués par une blessure, pour la semaine en cours et les suivantes.
+  function blockedSports(monday) {
+    var injury = store().get().injury;
+    return isObject(injury) && Array.isArray(injury.blocked) && monday >= store().mondayOf() ? injury.blocked : [];
+  }
+
   // ---------- Accès à l'état ----------
 
   function store() { return root.Store; }
@@ -302,14 +341,21 @@
     node.addEventListener('dragend', function () { dragged = null; });
   }
 
-  function itemCard(it, id) {
+  function itemCard(it, id, lazy) {
     var card = el('div', 'mw-item ' + it.sport);
     var title = el('div', 'mw-title', it.title);
     if (it.key) title.appendChild(el('span', 'badge key', 'clé'));
     card.appendChild(title);
     card.appendChild(el('div', 'meta', summaryLine(it)));
     var more = disclosure(id, 'Voir la séance');
-    more.appendChild(detail(it));
+    var filled = false;
+    function fill() {
+      if (filled) return;
+      filled = true;
+      more.appendChild(detail(it));
+    }
+    if (!lazy || more.open) fill();
+    else more.addEventListener('toggle', function () { if (more.open) fill(); });
     card.appendChild(more);
     return card;
   }
@@ -372,6 +418,109 @@
     return groups;
   }
 
+  function poolCard(ctx, key, item, lazy) {
+    var node = itemCard(item, key, lazy);
+    if (ctx.blocked.indexOf(item.sport) >= 0) node.appendChild(el('p', 'warn', 'Sport bloqué par ta blessure.'));
+    makeDraggable(node, { pool: key });
+    dayPicker(node, el('div', 'mw-actions'), key, 'Ajouter à…', -1, function (d) { ctx.addTo(d, item); });
+    return node;
+  }
+
+  function filterSelect(id, label, options, value, onChange) {
+    var wrap = el('label', 'field', label);
+    var node = el('select');
+    node.id = id;
+    options.forEach(function (o) {
+      var option = el('option', '', o[1]);
+      option.value = o[0];
+      node.appendChild(option);
+    });
+    node.value = value;
+    node.addEventListener('change', function () { onChange(node.value); });
+    wrap.appendChild(node);
+    return wrap;
+  }
+
+  function fillBase(ctx, box) {
+    box.textContent = '';
+    var found = search(ctx.library, baseFilter);
+    var filtering = !!(baseFilter.q.trim() || baseFilter.category);
+    var count = el('p', 'meta', found.length + (found.length > 1 ? ' séances' : ' séance'));
+    count.setAttribute('role', 'status');
+    box.appendChild(count);
+    var groups = [];
+    found.forEach(function (s) {
+      var last = groups[groups.length - 1];
+      if (!last || last.sport !== s.sport || last.category !== String(s.category)) {
+        groups.push(last = { sport: s.sport, category: String(s.category), list: [] });
+      }
+      last.list.push(s);
+    });
+    var sport = '';
+    groups.forEach(function (g) {
+      if (g.sport !== sport) {
+        sport = g.sport;
+        var title = el('h4', 'mw-sport', SPORTS[sport]);
+        if (ctx.blocked.indexOf(sport) >= 0) title.appendChild(el('span', 'badge', 'bloqué : blessure'));
+        box.appendChild(title);
+      }
+      var label = g.category + ' (' + g.list.length + ')';
+      function cards(into) {
+        g.list.forEach(function (s) { into.appendChild(poolCard(ctx, 'b-' + s.id, baseItem(s), true)); });
+      }
+      // Pendant une recherche, les résultats sont montrés d'office ; sinon une catégorie s'ouvre à la demande.
+      if (filtering) {
+        box.appendChild(el('p', 'mw-category', label));
+        return cards(box);
+      }
+      var key = 'cat-' + g.sport + '-' + plain(g.category).replace(/[^a-z0-9]+/g, '-');
+      var group = disclosure(key, label);
+      var done = false;
+      function open() {
+        if (done) return;
+        done = true;
+        cards(group);
+      }
+      if (group.open) open();
+      else group.addEventListener('toggle', function () { if (group.open) open(); });
+      box.appendChild(group);
+    });
+  }
+
+  function renderBase(ctx) {
+    var base = disclosure('base', 'Base de séances (' + ctx.library.length + ')');
+    base.className = 'mw-base';
+    var search_ = el('label', 'field', 'Rechercher');
+    var input = el('input');
+    input.type = 'search';
+    input.id = 'mw-base-q';
+    input.value = baseFilter.q;
+    search_.appendChild(input);
+    base.appendChild(search_);
+    var results = el('div');
+    // Seuls les résultats sont reconstruits pendant la frappe : le champ garde le focus et le curseur.
+    input.addEventListener('input', function () {
+      baseFilter.q = input.value;
+      fillBase(ctx, results);
+    });
+    base.appendChild(filterSelect('mw-base-sport', 'Sport', [['', 'Tous'], ['velo', 'Vélo'], ['trail', 'Trail']],
+      baseFilter.sport, function (v) {
+        baseFilter.sport = v;
+        baseFilter.category = '';
+        root.App.refresh();
+      }));
+    var categories = search(ctx.library, { sport: baseFilter.sport }).map(function (s) { return String(s.category); })
+      .filter(function (c, i, all) { return all.indexOf(c) === i; }).sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+    base.appendChild(filterSelect('mw-base-category', 'Catégorie',
+      [['', 'Toutes']].concat(categories.map(function (c) { return [c, c]; })), baseFilter.category, function (v) {
+        baseFilter.category = v;
+        root.App.refresh();
+      }));
+    base.appendChild(results);
+    fillBase(ctx, results);
+    return base;
+  }
+
   function renderPool(ctx) {
     var card = el('details', 'card mw-pool');
     card.open = poolOpen;
@@ -380,14 +529,12 @@
     head.id = 'mw-pool';
     card.appendChild(head);
     card.appendChild(el('p', 'meta', 'Glisse une séance sur un jour, ou utilise « Ajouter à… ».'));
+    if (ctx.library.length) card.appendChild(renderBase(ctx));
     ctx.groups.forEach(function (group) {
       card.appendChild(el('h3', '', group.title));
       if (!group.entries.length) card.appendChild(el('p', 'meta', 'Rien pour l\'instant.'));
       group.entries.forEach(function (entry) {
-        var node = itemCard(entry.item, entry.key);
-        makeDraggable(node, { pool: entry.key });
-        dayPicker(node, el('div', 'mw-actions'), entry.key, 'Ajouter à…', -1, function (d) { ctx.addTo(d, entry.item); });
-        card.appendChild(node);
+        card.appendChild(poolCard(ctx, entry.key, entry.item));
       });
     });
     return card;
@@ -530,11 +677,14 @@
     ctx.keys = doneKeys(ctx.week.days);
     ctx.log = readLog(ctx.week, monday);
     ctx.groups = pool(proposed);
+    ctx.library = search(root.SessionLibrary, {});
+    ctx.blocked = blockedSports(monday);
     ctx.save = function (days, message) {
       write(monday, { active: ctx.week.active, days: days }, message);
     };
     ctx.addTo = function (d, item) {
-      ctx.save(add(ctx.week.days, d, item, newId()), item.title + ' ajoutée ' + DAY_NAMES[d].toLowerCase() + '.');
+      ctx.save(add(ctx.week.days, d, item, newId()), item.title + ' ajoutée ' + DAY_NAMES[d].toLowerCase() + '.' +
+        (ctx.blocked.indexOf(item.sport) >= 0 ? ' Attention : ce sport est bloqué par ta blessure.' : ''));
     };
     ctx.moveTo = function (from, uid, to) {
       var it = find(ctx.week.days, from, uid);
@@ -543,6 +693,9 @@
     };
     ctx.drop = function (from, d) {
       if (from.pool === undefined) return ctx.moveTo(from.day, from.uid, d);
+      ctx.library.forEach(function (s) {
+        if ('b-' + s.id === from.pool) ctx.addTo(d, baseItem(s));
+      });
       ctx.groups.forEach(function (g) {
         g.entries.forEach(function (e) { if (e.key === from.pool) ctx.addTo(d, e.item); });
       });
@@ -555,6 +708,11 @@
       container.appendChild(el('p', 'warn', 'La semaine proposée n\'est pas disponible : recharge la page.'));
     }
     var alerts = warnings(ctx.week.days, proposed, store().get().settings.type);
+    ctx.blocked.forEach(function (sport) {
+      var n = flatten(ctx.week.days).filter(function (it) { return it.sport === sport; }).length;
+      if (n) alerts.unshift('Blessure en cours : ' + n + (n > 1 ? ' séances' : ' séance') + ' ' +
+        (sport === 'velo' ? 'à vélo' : 'à pied') + ' dans ta version. Retire-les tant que tu n\'es pas rétabli.');
+    });
     if (alerts.length) {
       var box = el('section', 'card alerts');
       box.appendChild(el('h2', 'card-title', 'Attention'));
@@ -574,7 +732,7 @@
   var api = {
     planned: planned, read: read, fromProposal: fromProposal, sessionItem: sessionItem, workoutItem: workoutItem,
     renfoItem: renfoItem, add: add, remove: remove, move: move, doneKeys: doneKeys, sessionList: sessionList,
-    totals: totals, warnings: warnings
+    totals: totals, warnings: warnings, baseItem: baseItem, search: search
   };
   root.MyWeek = api;
   if (root.App) root.App.registerView({ id: 'ma-semaine', title: 'Ma semaine', parent: 'semaine', order: 1.1, render: render });
