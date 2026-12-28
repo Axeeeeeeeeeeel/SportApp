@@ -180,6 +180,7 @@
       views.push(view);
       views.sort(function (a, b) { return a.order - b.order; });
     },
+    views: function () { return views.slice(); },
     show: function (id) {
       if (root.location.hash !== '#' + id) root.location.hash = id;
       else App.refresh();
