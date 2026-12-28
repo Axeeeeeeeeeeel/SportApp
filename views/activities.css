@@ -1,0 +1,8 @@
+/* Sous-onglet « Activités ». */
+.act-card { margin-bottom: 8px; }
+.act-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.act-head .badge { margin-left: 0; }
+.act-card h3 { overflow-wrap: anywhere; }
+.act-facts { margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+.act-pager { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 12px 0; }
+.act-pager .btn { min-width: 40px; }

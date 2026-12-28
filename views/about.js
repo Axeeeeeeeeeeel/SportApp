@@ -110,13 +110,13 @@
         ] }
       ]),
 
-      section('masemaine', 'Ma semaine (version composée à la main)', [
-        'Tu composes ta version en déplaçant ou en ajoutant des copies des séances. La semaine proposée n\'est jamais modifiée.',
+      section('masemaine', 'Personnalisation (semaine composée à la main)', [
+        'Tu composes ta version en déplaçant ou en ajoutant des copies des séances. Le planning n\'est jamais modifié.',
         { list: [
           'Tant que « C\'est cette version que je suis » est coché, Suivi et Historique comptent ta version. La vue Semaine continue d\'afficher la proposition, avec un bandeau.',
           'Une séance restée à sa place garde sa case « Fait ».',
           'Totaux : durée de tout, charge estimée des séances (sans le renfo).',
-          'Les avertissements sont les mêmes que pour la proposition, plus un quand la charge dépasse de plus de 20 % celle de la semaine proposée.'
+          'Les avertissements sont les mêmes que pour la proposition, plus un quand la charge dépasse de plus de 20 % celle du planning.'
         ] },
         { limits: ['Ta version est faite de copies : changer un réglage ensuite ne la met pas à jour.'] }
       ]),
@@ -126,7 +126,7 @@
         { list: [
           'Semaine en cours et suivantes : aucune séance générée dans un sport bloqué. Elles sont remplacées par l\'autre sport, en facile, sans reporter tout le volume ni l\'intensité. Les deux sports bloqués : renfo seulement.',
           'Le prévu enregistré pour le suivi en tient compte. Les semaines passées ne sont pas recalculées avec le blocage.',
-          'Une séance perso ou de « Ma semaine » dans un sport bloqué reste en place, avec un avertissement.'
+          'Une séance perso ou de « Personnalisation » dans un sport bloqué reste en place, avec un avertissement.'
         ] },
         { limits: [
           'L\'application ne connaît pas ta blessure et ne donne pas d\'avis médical. Consulte si la douleur dure, et arrête le vélo si le genou fait mal en pédalant.'

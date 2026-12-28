@@ -481,7 +481,7 @@
 
   function renderSettings(settings) {
     var card = el('section', 'card');
-    card.appendChild(el('h2', 'card-title', 'Ma semaine'));
+    card.appendChild(el('h2', 'card-title', 'Réglages de la semaine'));
     var row = el('div', 'row');
 
     function setting(id, label, options, key, convert) {
@@ -1113,7 +1113,7 @@
 
   function renderMine() {
     var card = el('p', 'card mine-banner', 'Tu suis ta version de la semaine : le suivi et l\'historique la prennent en compte. ');
-    var link = el('a', '', 'Voir Ma semaine');
+    var link = el('a', '', 'Voir Personnalisation');
     link.href = '#ma-semaine';
     card.appendChild(link);
     return card;
@@ -1190,5 +1190,5 @@
     }
   };
 
-  root.App.registerView({ id: 'semaine', title: 'Semaine', sub: 'Proposée', order: 1, render: render });
+  root.App.registerView({ id: 'semaine', title: 'Semaine', sub: 'Planning', order: 1, render: render });
 })(typeof window !== 'undefined' ? window : globalThis);

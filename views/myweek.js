@@ -1,4 +1,4 @@
-/* Sous-onglet « Ma semaine » (SPEC6) : composer sa semaine avec des copies des séances.
+/* Sous-onglet « Personnalisation » (SPEC6) : composer sa semaine avec des copies des séances.
    La semaine proposée n'est jamais modifiée. state.customWeeks[lundi] = { active, days: [7 tableaux] }.
    Elle est lue par WeekPlan.proposed() (views/week.js) ; WeekPlan.record() reprend MyWeek.planned(lundi). */
 (function (root) {
@@ -15,6 +15,7 @@
   var status = '';      // dernier déplacement, annoncé aux lecteurs d'écran
   var dragged = null;   // { pool: clé } ou { day, uid }
   var baseFilter = { q: '', sport: '', category: '' }; // recherche dans la base de séances
+  var menu = null;      // menu « + » ouvert : { day, source, q }
   var report = null;    // compte rendu du dernier complément automatique (et de quoi l'annuler)
 
   // ---------- Logique (sans DOM) ----------
@@ -178,7 +179,7 @@
       var base = totals(flatten(fromProposal(proposed, function () { return 'x'; }))).load;
       if (base > 0 && mine > base * (1 + LOAD_MARGIN)) {
         out.push('Charge estimée ' + Math.round(mine) + ' contre ' + Math.round(base) +
-          ' dans la semaine proposée : nettement plus dur, garde de la récupération.');
+          ' dans le planning : nettement plus dur, garde de la récupération.');
       }
     }
     return out;
@@ -508,7 +509,7 @@
   function detail(it) {
     if (it.sport === 'renfo') {
       var box = el('div');
-      if (!it.bricks || !it.bricks.length) box.appendChild(el('p', 'meta', 'À composer dans la semaine proposée ou « Créer un renfo ».'));
+      if (!it.bricks || !it.bricks.length) box.appendChild(el('p', 'meta', 'À composer dans le planning ou « Créer un renfo ».'));
       (it.bricks || []).forEach(function (b) {
         box.appendChild(el('p', '', b.name + ' (' + b.duration + ' min)'));
         var list = el('ul');
@@ -606,7 +607,7 @@
         seen.push({ key: 'p-' + day.index + '-' + seen.length, item: it });
       });
     });
-    groups.push({ title: 'Semaine proposée', entries: seen });
+    groups.push({ title: 'Planning', entries: seen });
     groups.push({ title: 'Mes séances', entries: (proposed.workouts || []).map(function (w) {
       return { key: 'w-' + w.id, item: workoutItem(w) };
     }) });
@@ -738,7 +739,7 @@
     var head = el('summary', 'card-title', 'Réserve de séances');
     head.id = 'mw-pool';
     card.appendChild(head);
-    card.appendChild(el('p', 'meta', 'Glisse une séance sur un jour, ou utilise « Ajouter à… ».'));
+    card.appendChild(el('p', 'meta', 'Sous chaque jour, « + » ajoute une séance. Tu peux aussi en glisser une d\'ici.'));
     if (ctx.library.length) card.appendChild(renderBase(ctx));
     ctx.groups.forEach(function (group) {
       card.appendChild(el('h3', '', group.title));
@@ -748,6 +749,102 @@
       });
     });
     return card;
+  }
+
+  // ---------- Menu « + » d'un jour ----------
+
+  var SOURCES = [['proposition', 'Planning'], ['velo', 'Base vélo'], ['trail', 'Base trail'],
+    ['perso', 'Mes séances'], ['renfo', 'Renfo']];
+
+  function focus(id) {
+    var node = root.document && root.document.getElementById(id);
+    if (node && node.focus) node.focus();
+  }
+
+  function closeMenu() {
+    var day = menu.day;
+    menu = null;
+    root.App.refresh();
+    focus('mw-add-' + day);
+  }
+
+  // Choix proposés par une source : [{ key, item, category }]
+  function choices(ctx, source, q) {
+    if (source === 'velo' || source === 'trail') {
+      return search(ctx.library, { sport: source, q: q }).map(function (s) {
+        return { key: 'b-' + s.id, item: baseItem(s), category: String(s.category) };
+      });
+    }
+    var group = ctx.groups[source === 'proposition' ? 0 : source === 'perso' ? 1 : 2];
+    return group ? group.entries : [];
+  }
+
+  function fillChoices(ctx, box) {
+    box.textContent = '';
+    var found = choices(ctx, menu.source, menu.q);
+    if (!found.length) box.appendChild(el('p', 'meta', menu.q ? 'Aucune séance ne correspond.' : 'Rien pour l\'instant.'));
+    var category = '', day = menu.day;
+    found.forEach(function (c) {
+      if (c.category && c.category !== category) {
+        category = c.category;
+        box.appendChild(el('p', 'mw-category', category));
+      }
+      var blocked = ctx.blocked.indexOf(c.item.sport) >= 0;
+      var option = button('mw-opt-' + c.key, '', 'mw-option ' + c.item.sport, function () {
+        menu = null;
+        ctx.addTo(day, c.item);
+        focus('mw-add-' + day);
+      });
+      option.appendChild(el('span', 'mw-title', c.item.title));
+      option.appendChild(el('span', 'meta', summaryLine(c.item) + (blocked ? ' · bloqué : blessure' : '')));
+      option.disabled = blocked;
+      box.appendChild(option);
+    });
+  }
+
+  function renderMenu(ctx) {
+    var panel = el('div', 'mw-menu');
+    panel.id = 'mw-menu';
+    panel.setAttribute('role', 'group');
+    panel.setAttribute('aria-label', 'Ajouter une séance ' + DAY_NAMES[menu.day].toLowerCase());
+    panel.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      closeMenu();
+    });
+    var tabs = el('div', 'mw-actions');
+    SOURCES.forEach(function (source) {
+      var tab = button('mw-src-' + source[0], source[1], source[0] === menu.source ? 'on' : '', function () {
+        menu.source = source[0];
+        menu.q = '';
+        root.App.refresh();
+        focus('mw-src-' + source[0]);
+      });
+      tab.setAttribute('aria-pressed', String(source[0] === menu.source));
+      tabs.appendChild(tab);
+    });
+    panel.appendChild(tabs);
+    var results = el('div', 'mw-options');
+    if (menu.source === 'velo' || menu.source === 'trail') {
+      if (ctx.blocked.indexOf(menu.source) >= 0) {
+        panel.appendChild(el('p', 'warn', 'Sport bloqué par ta blessure : rien à ajouter ici pour le moment.'));
+      }
+      var label = el('label', 'field', 'Rechercher');
+      var input = el('input');
+      input.type = 'search';
+      input.id = 'mw-menu-q';
+      input.value = menu.q;
+      input.addEventListener('input', function () {
+        menu.q = input.value;
+        fillChoices(ctx, results);
+      });
+      label.appendChild(input);
+      panel.appendChild(label);
+    }
+    panel.appendChild(results);
+    fillChoices(ctx, results);
+    panel.appendChild(button('mw-close', 'Fermer', '', closeMenu));
+    return panel;
   }
 
   function renderDay(ctx, d) {
@@ -788,6 +885,18 @@
       dayPicker(node, row, 'i-' + it.uid, 'Déplacer vers…', d, function (to) { ctx.moveTo(d, it.uid, to); });
       card.appendChild(node);
     });
+
+    var opened = !!menu && menu.day === d;
+    var plus = button('mw-add-' + d, '+', 'mw-plus', function () {
+      if (opened) return closeMenu();
+      menu = { day: d, source: 'proposition', q: '' };
+      root.App.refresh();
+      focus('mw-src-proposition');
+    });
+    plus.setAttribute('aria-label', 'Ajouter une séance ' + DAY_NAMES[d].toLowerCase());
+    plus.setAttribute('aria-expanded', String(opened));
+    card.appendChild(plus);
+    if (opened) card.appendChild(renderMenu(ctx));
     return card;
   }
 
@@ -829,13 +938,13 @@
   function renderHead(ctx) {
     var card = el('section', 'card');
     var sunday = store().addDays(ctx.monday, 6);
-    card.appendChild(el('h2', 'card-title', 'Ma semaine du ' + ctx.monday.split('-').reverse().slice(0, 2).join('/') +
+    card.appendChild(el('h2', 'card-title', 'Personnalisation : semaine du ' + ctx.monday.split('-').reverse().slice(0, 2).join('/') +
       ' au ' + sunday.split('-').reverse().slice(0, 2).join('/')));
     var nav = el('div', 'mw-actions');
     [['mw-prev', '← Précédente', -7], ['mw-next', 'Suivante →', 7]].forEach(function (n) {
       nav.appendChild(button(n[0], n[1], '', function () {
         status = picking = '';
-        report = null;
+        report = menu = null;
         store().selectWeek(store().addDays(ctx.monday, n[2]));
       }));
     });
@@ -849,23 +958,23 @@
     input.addEventListener('change', function () {
       var next = copy(ctx.week);
       next.active = input.checked;
-      write(ctx.monday, next, next.active ? 'Tu suis maintenant ta version.' : 'Tu suis de nouveau la semaine proposée.');
+      write(ctx.monday, next, next.active ? 'Tu suis maintenant ta version.' : 'Tu suis de nouveau le planning.');
     });
     label.appendChild(input);
     label.appendChild(el('span', '', 'C\'est cette version que je suis'));
     card.appendChild(label);
     card.appendChild(el('p', 'meta', ctx.week.active
-      ? 'Suivi et Historique comptent ta version. La semaine proposée reste intacte.'
-      : 'Brouillon : Suivi et Historique comptent la semaine proposée.'));
+      ? 'Suivi et Historique comptent ta version. Le planning reste intact.'
+      : 'Brouillon : Suivi et Historique comptent le planning.'));
 
     var sum = totals(flatten(ctx.week.days));
     card.appendChild(el('p', 'mw-week-total', 'Total : ' + fmt(sum.minutes) +
       (sum.load ? ' · charge ' + Math.round(sum.load) + ' (estimation)' : '')));
 
     var tools = el('div', 'mw-actions');
-    var reset = button('mw-reset', 'Repartir de la proposition', '', function () {
-      if (!root.confirm('Remplacer ta version par la semaine proposée ?')) return;
-      ctx.save(fromProposal(ctx.proposed, newId), 'Ta version reprend la semaine proposée.');
+    var reset = button('mw-reset', 'Repartir du planning', '', function () {
+      if (!root.confirm('Remplacer ta version par le planning ?')) return;
+      ctx.save(fromProposal(ctx.proposed, newId), 'Ta version reprend le planning.');
     });
     var clear = button('mw-clear', 'Vider les jours', 'danger', function () {
       if (!root.confirm('Retirer toutes les séances de ta version ?')) return;
@@ -930,7 +1039,7 @@
 
     container.appendChild(renderHead(ctx));
     if (!proposed) {
-      container.appendChild(el('p', 'warn', 'La semaine proposée n\'est pas disponible : recharge la page.'));
+      container.appendChild(el('p', 'warn', 'Le planning n\'est pas disponible : recharge la page.'));
     }
     var alerts = warnings(ctx.week.days, proposed, store().get().settings.type);
     ctx.blocked.forEach(function (sport) {
@@ -961,6 +1070,6 @@
     complete: complete, isHard: isHard, withoutAdded: withoutAdded
   };
   root.MyWeek = api;
-  if (root.App) root.App.registerView({ id: 'ma-semaine', title: 'Ma semaine', parent: 'semaine', order: 1.1, render: render });
+  if (root.App) root.App.registerView({ id: 'ma-semaine', title: 'Personnalisation', parent: 'semaine', order: 1.1, render: render });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

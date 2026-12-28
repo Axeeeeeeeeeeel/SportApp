@@ -1,4 +1,4 @@
-/* « Ma semaine » : la réserve à côté des jours (au-dessus sur petit écran). */
+/* « Personnalisation » : la réserve à côté des jours (au-dessus sur petit écran). */
 .mw-layout { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 12px; align-items: start; }
 .mw-pool > summary { margin: 0; color: var(--text); }
 .mw-pool h3 { margin-top: 12px; }
@@ -22,6 +22,16 @@
 .mw-sport { margin: 12px 0 2px; }
 .mw-category { margin: 8px 0 0; font-weight: 600; }
 .mw-pool { min-width: 0; overflow-wrap: anywhere; }
+
+.mw-plus { display: block; width: 100%; min-height: 56px; margin-top: 8px; font-size: 2rem; line-height: 1; border: 2px dashed var(--border); }
+.mw-menu { margin-top: 8px; }
+.mw-menu .btn { min-height: 44px; }
+.mw-menu .btn.on { background: var(--accent); color: #fff; }
+.mw-menu input { width: 100%; min-width: 0; }
+.mw-options { max-height: 60vh; overflow-y: auto; margin: 6px 0; }
+.mw-menu .mw-option { display: block; width: 100%; margin: 4px 0; text-align: left; white-space: normal; }
+.mw-option > span { display: block; }
+.mw-option:disabled { opacity: 0.55; }
 
 @media (max-width: 760px) {
   .mw-layout { grid-template-columns: minmax(0, 1fr); }

@@ -120,6 +120,7 @@
     if (positif(a.moving_time)) out.movingSecs = a.moving_time;
     if (positif(a.icu_average_watts)) out.watts = a.icu_average_watts;
     if (positif(a.icu_weighted_avg_watts)) out.npWatts = a.icu_weighted_avg_watts;
+    if (typeof a.name === 'string' && a.name.trim()) out.name = a.name.trim().slice(0, 120);
     return out;
   }
 
