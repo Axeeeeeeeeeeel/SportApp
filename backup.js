@@ -8,7 +8,7 @@
   var APP = 'sportapp';
   var FORMAT = 1;
   var MAX_CHARS = 10 * 1000 * 1000;
-  var LISTS = ['customBricks', 'renfoTemplates', 'workouts', 'widgets', 'races', 'strengthLog'];
+  var LISTS = ['customBricks', 'renfoTemplates', 'workouts', 'widgets', 'races', 'strengthLog', 'records'];
   var OBJECTS = ['settings', 'profile', 'week', 'intervals', 'preferences', 'customWeeks', 'history'];
   var BANNED = ['__proto__', 'constructor', 'prototype'];
 
@@ -57,6 +57,8 @@
         else if (w.sessions !== undefined && !(Array.isArray(w.sessions) && w.sessions.every(isObject))) bad = k;
       });
     });
+    if (!bad && data.injury !== undefined && data.injury !== null &&
+      !(isObject(data.injury) && Array.isArray(data.injury.blocked))) bad = 'injury';
     var start = data.weekStart;
     if (!bad && start !== undefined && start !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(start)) bad = 'weekStart';
     return bad ? 'Contenu abîmé : « ' + bad + ' » n\'a pas la forme attendue.' : '';
@@ -120,6 +122,14 @@
     return { ok: true };
   }
 
+  // Écriture sans copie de secours : réservée au remplacement d'une version que l'appareil n'a pas modifiée.
+  function apply(storage, data, current) {
+    try {
+      storage.setItem(KEY, JSON.stringify(keepKey(clean(data), current)));
+      return true;
+    } catch (e) { return false; }
+  }
+
   // La copie de secours, ou null si aucune n'est exploitable.
   function safety(storage) {
     var file = read(storage, SAFETY);
@@ -130,7 +140,7 @@
 
   var api = {
     KEY: KEY, SAFETY: SAFETY,
-    create: create, filename: filename, parse: parse, restore: restore, safety: safety
+    create: create, filename: filename, parse: parse, restore: restore, apply: apply, safety: safety
   };
   root.Backup = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

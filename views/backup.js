@@ -68,7 +68,7 @@
 
   function exportCard() {
     var c = card('Sauvegarder');
-    c.appendChild(App.el('p', '', 'Tes données ne sont que dans ce navigateur. Exporte-les de temps en temps, et avant de changer d\'appareil.'));
+    c.appendChild(App.el('p', '', 'Tes données sont enregistrées dans ce navigateur. Exporte-les de temps en temps, et avant de changer d\'appareil.'));
     c.appendChild(App.el('p', 'meta', 'La clé API intervals.icu n\'est pas dans le fichier. Le reste y est en clair (nom, photo, séances, courses) : garde-le pour toi.'));
     var file = shareFile();
     // Sur iPhone, la feuille de partage est la voie fiable, surtout dans l'application installée.
@@ -163,7 +163,7 @@
           button('backup-undo-cancel', 'Annuler', '', function () { undoing = false; say(''); })
         ]));
       } else {
-        undo.appendChild(actions([button('backup-undo', 'Revenir aux données d\'avant la restauration', '', function () {
+        undo.appendChild(actions([button('backup-undo', 'Revenir à la copie de secours', '', function () {
           undoing = true;
           say('');
         })]));
