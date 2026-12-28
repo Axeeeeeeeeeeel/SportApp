@@ -14,6 +14,8 @@
   var picked = {};        // jour choisi par séance (id -> '0'..'6')
   var openKeys = {};      // groupes et fiches de la base restés ouverts
   var query = '';         // recherche dans la base
+  var wizard = null;      // création guidée : { step: 1 } puis { step: 2, sport }
+  var cameFrom = null;    // sport choisi, pour revenir de l'éditeur à l'étape 2
 
   function isObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
   function el(tag, cls, text) { return App.el(tag, cls, text); }
@@ -86,9 +88,15 @@
 
   /* ---------- Actions ---------- */
 
-  function openEditor(source, id) {
-    if (draft && JSON.stringify(draft) !== opened &&
-      !window.confirm('Abandonner la séance en cours, sans l\'enregistrer ?')) return;
+  function mayDrop() {
+    return !draft || JSON.stringify(draft) === opened ||
+      window.confirm('Abandonner la séance en cours, sans l\'enregistrer ?');
+  }
+
+  function openEditor(source, id, from) {
+    if (!mayDrop()) return;
+    wizard = null;
+    cameFrom = from || null;
     draft = {
       name: str(source.name),
       sport: source.sport === 'trail' ? 'trail' : 'velo',
@@ -120,6 +128,7 @@
     draft = null;
     editId = null;
     errors = [];
+    cameFrom = null;
   }
 
   function newStep() {
@@ -357,6 +366,7 @@
         focus('seances-sport');
       })));
     card.appendChild(head);
+    if (isBlocked(draft.sport)) card.appendChild(blockedWarning(draft.sport));
 
     var check = el('div', 'tr-check');
     var key = el('input');
@@ -401,6 +411,14 @@
 
     var actions = el('div', 'tr-actions');
     actions.appendChild(button('seances-save', 'Enregistrer', 'primary', save));
+    if (cameFrom) {
+      actions.appendChild(button('seances-back', 'Retour', '', function () {
+        if (!mayDrop()) return;
+        var sport = cameFrom;
+        closeEditor();
+        goTo({ step: 2, sport: sport }, 'seances-blank');
+      }));
+    }
     actions.appendChild(button('seances-cancel', 'Annuler', '', function () {
       closeEditor();
       App.refresh();
@@ -521,20 +539,6 @@
     actions.appendChild(button('seances-dup-' + w.id, 'Dupliquer', '', function () { duplicate(w); }));
     actions.appendChild(button('seances-del-' + w.id, 'Supprimer', 'danger', function () { remove(w); }));
     card.appendChild(actions);
-    return card;
-  }
-
-  function renderModels() {
-    var card = el('section', 'card');
-    card.appendChild(el('h2', 'card-title', 'Partir d\'un modèle'));
-    var groups = {};
-    Workouts.models.forEach(function (m, i) {
-      if (!groups[m.category]) {
-        card.appendChild(el('h3', 'tr-category', m.category));
-        groups[m.category] = card.appendChild(el('div', 'tr-actions'));
-      }
-      groups[m.category].appendChild(button('seances-model-' + i, m.name, '', function () { openEditor(m, null); }));
-    });
     return card;
   }
 
@@ -711,10 +715,95 @@
     return card;
   }
 
+  /* ---------- Création guidée : sport, puis type ---------- */
+
+  function goTo(next, focusId) {
+    wizard = next;
+    App.refresh();
+    if (focusId) focus(focusId);
+  }
+
+  function blockedWarning(sport) {
+    return el('p', 'warn', (sport === 'velo' ? 'Vélo' : 'Course à pied') + ' bloqué par ta blessure : ' +
+      'tu peux préparer la séance, mais pas la faire avant d\'être rétabli.');
+  }
+
+  // Thème d'un modèle : le même que dans la base quand il existe sous un autre nom.
+  function modelTheme(m) {
+    if (m.category === 'Côtes') return 'Côtes et descentes';
+    if (m.category === 'Seuil et tempo' && m.sport === 'velo') return 'Seuil';
+    return m.category;
+  }
+
+  // Types proposés pour un sport : [{ theme, items: [{ id, name, source, model }] }].
+  function themes(sport) {
+    var out = [];
+    function add(theme, item) {
+      var group = out.filter(function (g) { return g.theme === theme; })[0];
+      if (!group) out.push(group = { theme: theme, items: [] });
+      group.items.push(item);
+    }
+    searchBase('').forEach(function (s) {
+      if (s.sport !== sport) return;
+      add(s.category, { id: 'seances-from-' + s.id, name: s.name, source: {
+        name: s.name, sport: s.sport, key: false, objective: s.objective, description: s.description, steps: s.steps
+      } });
+    });
+    Workouts.models.forEach(function (m, i) {
+      if (m.sport === sport) add(modelTheme(m), { id: 'seances-model-' + i, name: m.name, source: m, model: true });
+    });
+    return out;
+  }
+
+  function renderWizard() {
+    var card = el('section', 'card');
+    var sport = wizard.sport;
+    card.appendChild(el('h2', 'card-title', wizard.step === 1 ? 'Nouvelle séance : quel sport ?' :
+      'Nouvelle séance ' + (sport === 'velo' ? 'à vélo' : 'de course') + ' : quel type ?'));
+    card.appendChild(el('p', 'meta', 'Étape ' + wizard.step + ' sur 3'));
+
+    if (wizard.step === 1) {
+      var choices = el('div', 'tr-choices');
+      Object.keys(BASE_SPORTS).forEach(function (key) {
+        var label = BASE_SPORTS[key] + (isBlocked(key) ? ' · bloqué : blessure' : '');
+        choices.appendChild(button('seances-pick-' + key, label, 'tr-choice ' + key, function () {
+          goTo({ step: 2, sport: key }, 'seances-blank');
+        }));
+      });
+      card.appendChild(choices);
+    } else {
+      if (isBlocked(sport)) card.appendChild(blockedWarning(sport));
+      card.appendChild(button('seances-blank', 'Séance vide', 'primary', function () {
+        openEditor({ name: '', sport: sport, key: false, steps: [newStep()] }, null, sport);
+      }));
+      themes(sport).forEach(function (g) {
+        var key = 'new-' + sport + '-' + plain(g.theme).replace(/[^a-z0-9]+/g, '-');
+        card.appendChild(group(key, g.theme + ' (' + g.items.length + ')', 'tr-theme', false, function (into) {
+          var list = el('div', 'tr-actions');
+          g.items.forEach(function (item) {
+            list.appendChild(button(item.id, item.name + (item.model ? ' (modèle)' : ''), '', function () {
+              openEditor(item.source, null, sport);
+            }));
+          });
+          into.appendChild(list);
+        }));
+      });
+    }
+
+    var actions = el('div', 'tr-actions');
+    actions.appendChild(button('seances-wizard-back', 'Retour', '', function () {
+      if (wizard.step === 2) goTo({ step: 1 }, 'seances-pick-' + sport);
+      else goTo(null, 'seances-new');
+    }));
+    actions.appendChild(button('seances-wizard-cancel', 'Annuler', '', function () { goTo(null, 'seances-new'); }));
+    card.appendChild(actions);
+    return card;
+  }
+
   function render(container) {
     var top = el('div', 'row');
     top.appendChild(button('seances-new', 'Créer une séance', 'primary', function () {
-      openEditor({ name: '', sport: 'velo', key: false, steps: [newStep()] }, null);
+      goTo({ step: 1 }, 'seances-pick-velo');
     }));
     container.appendChild(top);
 
@@ -724,14 +813,15 @@
       container.appendChild(status);
     }
 
-    if (draft) container.appendChild(renderEditor());
-    container.appendChild(renderModels());
+    // Pendant le choix, une séance en cours reste en mémoire et revient avec « Annuler ».
+    if (wizard) container.appendChild(renderWizard());
+    else if (draft) container.appendChild(renderEditor());
     var base = renderBase();
     if (base) container.appendChild(base);
 
     var list = workouts();
     if (!list.length) {
-      container.appendChild(el('p', 'meta', 'Tu n\'as pas encore de séance. Crée la tienne ou pars d\'un modèle.'));
+      container.appendChild(el('p', 'meta', 'Tu n\'as pas encore de séance. Crée la tienne avec « Créer une séance ».'));
       return;
     }
     var zones = computeZones();
