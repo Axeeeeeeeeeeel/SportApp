@@ -41,7 +41,7 @@
   if (root.document) {
     var meta = root.document.createElement('meta');
     meta.name = 'apple-mobile-web-app-title';
-    meta.content = 'Entraînement';
+    meta.content = 'SportApp';
     root.document.head.appendChild(meta);
   }
 

@@ -1,6 +1,6 @@
 {
-  "name": "Mon entraînement : trail et vélo",
-  "short_name": "Entraînement",
+  "name": "SportApp",
+  "short_name": "SportApp",
   "lang": "fr",
   "id": "./index.html",
   "start_url": "./index.html",
