@@ -15,6 +15,7 @@
   var status = '';      // dernier déplacement, annoncé aux lecteurs d'écran
   var dragged = null;   // { pool: clé } ou { day, uid }
   var baseFilter = { q: '', sport: '', category: '' }; // recherche dans la base de séances
+  var report = null;    // compte rendu du dernier complément automatique (et de quoi l'annuler)
 
   // ---------- Logique (sans DOM) ----------
 
@@ -219,6 +220,215 @@
   function blockedSports(monday) {
     var injury = store().get().injury;
     return isObject(injury) && Array.isArray(injury.blocked) && monday >= store().mondayOf() ? injury.blocked : [];
+  }
+
+  // ---------- Compléter automatiquement ----------
+
+  var MIN_MINUTES = { velo: 20, trail: 30 };
+  var FILL_MAX = { velo: 120, trail: 75 }; // durée d'une séance facile ajoutée pour boucler le volume
+
+  function isEndurance(it) { return it.sport !== 'renfo'; }
+
+  // Séance exigeante : clé, ou assez d'effort en Z4-Z5 (les séances de la base n'ont pas de marque « clé »).
+  function isHard(it) {
+    if (!isEndurance(it)) return false;
+    if (it.key || it.intensity === 'dur') return true;
+    var minutes = 0, meters = 0;
+    (it.steps || []).forEach(function (step) {
+      if (step.zone !== 'Z4' && step.zone !== 'Z5') return;
+      if (step.meters) meters += step.meters * (step.repeat || 1);
+      else minutes += (step.minutes || 0) * (step.repeat || 1);
+    });
+    return minutes >= 8 || meters >= 1500;
+  }
+
+  function easyItem(sport, minutes, type) {
+    var zone = type === 'recup' ? 'Z1' : 'Z2';
+    return { title: sport === 'velo' ? 'Endurance fondamentale' : 'Footing en aisance', sport: sport, duration: minutes,
+      intensity: 'facile', objective: 'Compléter le volume de la semaine sans fatigue inutile.',
+      steps: [{ phase: 'corps', repeat: 1, minutes: minutes, zone: zone, label: 'Endurance', restMinutes: 0, restZone: 'Z1' }] };
+  }
+
+  /* Ajoute à `days` ce qui manque par rapport à la proposition, sans rien déplacer ni retirer.
+     opts : { restDay, type, preferences, blocked, firstDay (premier jour non passé, 7 si tous passés), newId }
+     -> { days, added: [{ day, item }], notes: [raisons] } */
+  function complete(days, proposed, opts) {
+    var next = copy(days), added = [], notes = [];
+    function done() { return { days: next, added: added, notes: notes }; }
+    var first = opts.firstDay || 0;
+    if (first > 6) { notes.push('Semaine passée : rien à remplir.'); return done(); }
+    var prefs = opts.preferences || {};
+    var blocked = opts.blocked || [];
+    var rest = isDay(opts.restDay) ? opts.restDay : 0;
+    var model = (proposed && proposed.days) || [];
+
+    function open(d) { return d >= first && d !== rest; }
+    function room(d) {
+      var max = Array.isArray(prefs.maxMinutes) ? Number(prefs.maxMinutes[d]) : 0;
+      return max > 0 ? max - totals(next[d]).minutes : Infinity;
+    }
+    function put(d, item) {
+      var it = copy(item);
+      it.uid = opts.newId();
+      next[d].push(it);
+      added.push({ day: d, item: it });
+    }
+
+    // Renfos d'abord : ils réduisent le temps disponible du jour.
+    var renfoModel = model.filter(function (day) { return day.hasLongRenfo; });
+    var missing = renfoModel.length - flatten(next).filter(function (it) { return it.sport === 'renfo'; }).length;
+    function hasRenfo(d) { return next[d].some(function (it) { return it.sport === 'renfo'; }); }
+    renfoModel.forEach(function (day) {
+      if (missing <= 0) return;
+      var item = renfoItem('Renfo long', day.bricks, day.renfoMinutes);
+      var target = [day.index].concat([0, 1, 2, 3, 4, 5, 6]).filter(function (d) {
+        return open(d) && !hasRenfo(d) && room(d) >= item.duration;
+      })[0];
+      if (target === undefined) return;
+      put(target, item);
+      missing--;
+    });
+    if (missing > 0) notes.push('Renfo non ajouté : aucun jour libre (passé, repos ou temps maximal).');
+
+    // Endurance : la référence est la proposition du générateur (réglages, préférences et blessure compris).
+    var candidates = [];
+    model.forEach(function (day) {
+      (day.sessions || []).forEach(function (s) {
+        if (s.workoutId || blocked.indexOf(s.sport) >= 0) return;
+        candidates.push({ day: day.index, item: sessionItem(s, day.index) });
+      });
+    });
+    function minutes(list, sport) {
+      return list.reduce(function (t, it) { return t + (it.sport === sport || (!sport && isEndurance(it)) ? it.duration : 0); }, 0);
+    }
+    var wanted = candidates.map(function (c) { return c.item; });
+    var target = minutes(wanted);
+    var mine = minutes(flatten(next));
+    var deficit = target - mine;
+    // Le volume des jours passés n'est pas reporté sur la fin de semaine.
+    var ahead = minutes(candidates.filter(function (c) { return c.day >= first; }).map(function (c) { return c.item; }));
+    if (deficit > ahead) {
+      deficit = ahead;
+      if (first > 0) notes.push('Le volume des jours passés n\'est pas rattrapé.');
+    }
+    var sportLeft = {
+      velo: minutes(wanted, 'velo') - minutes(flatten(next), 'velo'),
+      trail: minutes(wanted, 'trail') - minutes(flatten(next), 'trail')
+    };
+    var keysLeft = wanted.filter(function (it) { return it.key; }).length - flatten(next).filter(isHard).length;
+
+    var doubles = Array.isArray(prefs.doubleDays) ? prefs.doubleDays : [5, 6];
+    function count(d) { return next[d].filter(isEndurance).length; }
+    function hardOn(d) { return next[d].some(isHard); }
+    function keyOk(d) { return !hardOn(d) && !hardOn((d + 1) % 7) && !hardOn((d + 6) % 7); }
+    // Jours vides d'abord, puis une deuxième séance sur les jours de double.
+    function pick(preferred, fits) {
+      var order = [preferred, 0, 1, 2, 3, 4, 5, 6].filter(isDay);
+      var empty = order.filter(function (d) { return open(d) && count(d) === 0 && fits(d); });
+      if (empty.length) return empty[0];
+      return order.filter(function (d) { return open(d) && count(d) === 1 && doubles.indexOf(d) >= 0 && fits(d); })[0];
+    }
+    function spend(sport, amount) { deficit -= amount; sportLeft[sport] -= amount; }
+    function allowance(sport) { return Math.min(deficit, sportLeft[sport]); }
+
+    var placed = flatten(next);
+    candidates.sort(function (x, y) { return !!y.item.key - !!x.item.key || y.item.duration - x.item.duration; });
+    var keyRefused = false;
+    candidates.forEach(function (c) {
+      var item = c.item, sport = item.sport, min = MIN_MINUTES[sport];
+      if (item.src && placed.some(function (it) { return it.src === item.src; })) return;
+      if (allowance(sport) < min) return;
+      if (item.key) {
+        // Une séance clé est prise entière ou pas du tout.
+        var day = keysLeft > 0 && item.duration <= allowance(sport) + 15
+          ? pick(c.day, function (d) { return keyOk(d) && room(d) >= item.duration; }) : undefined;
+        if (day === undefined) { if (keysLeft > 0) keyRefused = true; return; }
+        if (day !== item.srcDay) { delete item.src; delete item.srcDay; }
+        put(day, item);
+        keysLeft--;
+        return spend(sport, item.duration);
+      }
+      var to = pick(c.day, function (d) { return room(d) >= min; });
+      if (to === undefined) return;
+      var length = Math.floor(Math.min(item.duration, allowance(sport) + 5, room(to)) / 5) * 5;
+      if (length < min) return;
+      if (length < item.duration) item = easyItem(sport, length, opts.type);
+      else if (to !== item.srcDay) { delete item.src; delete item.srcDay; }
+      put(to, item);
+      spend(sport, item.duration);
+    });
+
+    // Ce qui manque encore est comblé par des séances faciles.
+    ['velo', 'trail'].forEach(function (sport) {
+      var min = MIN_MINUTES[sport];
+      while (blocked.indexOf(sport) < 0 && allowance(sport) >= min) {
+        var day = pick(-1, function (d) { return room(d) >= min; });
+        if (day === undefined) return;
+        var length = Math.floor(Math.min(allowance(sport), room(day), FILL_MAX[sport]) / 5) * 5;
+        if (length < min) return;
+        put(day, easyItem(sport, length, opts.type));
+        spend(sport, length);
+      }
+    });
+
+    if (keyRefused && keysLeft > 0) notes.push('Une séance clé n\'a pas été ajoutée : pas de jour assez long qui évite deux jours durs de suite.');
+    if (blocked.indexOf('velo') >= 0 && blocked.indexOf('trail') >= 0) {
+      notes.push('Vélo et trail bloqués par ta blessure : aucune séance d\'endurance.');
+    } else if (blocked.length) {
+      notes.push((blocked[0] === 'velo' ? 'Vélo' : 'Trail') + ' bloqué par ta blessure : rien n\'a été ajouté dans ce sport.');
+    }
+    var total = minutes(flatten(next));
+    var goal = 'posé ' + hours(total) + ' pour ' + hours(target) + ' prévues';
+    if (deficit >= 30) notes.push('Il reste un manque (' + goal + ') : jours passés, repos, doubles non permis ou temps maximal.');
+    else if (!added.length && total < target - 30) notes.push('Rien à ajouter en endurance (' + goal + ').');
+    else if (!added.length) notes.push('Rien à ajouter : ' + goal + '.');
+    return done();
+  }
+
+  function hours(min) {
+    var m = Math.round(min) % 60;
+    return min < 60 ? Math.round(min) + ' min' : Math.floor(Math.round(min) / 60) + ' h' + (m ? ' ' + (m < 10 ? '0' : '') + m : '');
+  }
+
+  // Retire seulement ce que le complément a ajouté, où qu'il soit maintenant.
+  function withoutAdded(days, uids) {
+    return days.map(function (items) {
+      return copy(items.filter(function (it) { return uids.indexOf(it.uid) < 0; }));
+    });
+  }
+
+  function firstOpenDay(monday) {
+    var now = new Date();
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    var today = now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate());
+    for (var d = 0; d < 7; d++) if (store().addDays(monday, d) >= today) return d;
+    return 7;
+  }
+
+  function runComplete(ctx) {
+    var state = store().get(), settings = state.settings || {};
+    var result = complete(ctx.week.days, ctx.proposed, {
+      restDay: settings.restDay, type: settings.type, preferences: state.preferences,
+      blocked: ctx.blocked, firstDay: firstOpenDay(ctx.monday), newId: newId
+    });
+    var lines = result.added.slice().sort(function (a, b) { return a.day - b.day; }).map(function (a) {
+      return 'Ajouté ' + DAY_NAMES[a.day].toLowerCase() + ' : ' + a.item.title + ' (' + fmt(a.item.duration) + ').';
+    }).concat(result.notes);
+    report = { monday: ctx.monday, lines: lines, uids: result.added.map(function (a) { return a.item.uid; }),
+      before: ctx.saved ? null : JSON.stringify(ctx.week.days) };
+    if (result.added.length) return ctx.save(result.days, result.added.length + ' ajout(s). Tes séances n\'ont pas bougé.');
+    status = '';
+    root.App.refresh();
+  }
+
+  function undoComplete(ctx) {
+    var days = withoutAdded(ctx.week.days, report.uids);
+    // Aucune version avant le complément et rien d'autre changé : on revient à la proposition seule.
+    var untouched = report.before === JSON.stringify(days) && !ctx.week.active;
+    report = null;
+    if (!untouched) return ctx.save(days, 'Complément annulé.');
+    status = 'Complément annulé.';
+    store().update(function (s) { delete s.customWeeks[ctx.monday]; });
   }
 
   // ---------- Accès à l'état ----------
@@ -625,6 +835,7 @@
     [['mw-prev', '← Précédente', -7], ['mw-next', 'Suivante →', 7]].forEach(function (n) {
       nav.appendChild(button(n[0], n[1], '', function () {
         status = picking = '';
+        report = null;
         store().selectWeek(store().addDays(ctx.monday, n[2]));
       }));
     });
@@ -661,12 +872,26 @@
       ctx.save(emptyDays(), 'Tous les jours sont vides.');
     });
     reset.disabled = !ctx.saved || !ctx.proposed;
+    var auto = button('mw-complete', 'Compléter automatiquement', '', function () { runComplete(ctx); });
+    auto.disabled = !ctx.proposed;
+    tools.appendChild(auto);
     tools.appendChild(reset);
     tools.appendChild(clear);
     card.appendChild(tools);
     var live = el('p', 'meta', status);
     live.setAttribute('role', 'status');
     card.appendChild(live);
+    if (report && report.monday === ctx.monday) {
+      var list = el('ul');
+      report.lines.forEach(function (line) { list.appendChild(el('li', '', line)); });
+      card.appendChild(list);
+      var present = flatten(ctx.week.days).some(function (it) { return report.uids.indexOf(it.uid) >= 0; });
+      if (present) {
+        var back = el('div', 'mw-actions');
+        back.appendChild(button('mw-undo', 'Annuler', '', function () { undoComplete(ctx); }));
+        card.appendChild(back);
+      }
+    }
     return card;
   }
 
@@ -732,7 +957,8 @@
   var api = {
     planned: planned, read: read, fromProposal: fromProposal, sessionItem: sessionItem, workoutItem: workoutItem,
     renfoItem: renfoItem, add: add, remove: remove, move: move, doneKeys: doneKeys, sessionList: sessionList,
-    totals: totals, warnings: warnings, baseItem: baseItem, search: search
+    totals: totals, warnings: warnings, baseItem: baseItem, search: search,
+    complete: complete, isHard: isHard, withoutAdded: withoutAdded
   };
   root.MyWeek = api;
   if (root.App) root.App.registerView({ id: 'ma-semaine', title: 'Ma semaine', parent: 'semaine', order: 1.1, render: render });
