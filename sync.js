@@ -343,6 +343,14 @@
           }).catch(report);
         });
       },
+      // Appel d'une Edge Function avec la session du compte -> { status, ok, body }.
+      call: function (name, payload) {
+        function send(access) { return http('POST', '/functions/v1/' + name, { token: access, body: payload }); }
+        return serial(function () { return token(false); }).then(send).then(function (r) {
+          if (r.status !== 401) return r;
+          return serial(function () { return token(true); }).then(send);
+        });
+      },
       signIn: function (email, password) {
         return serial(function () {
           if (configError(config)) return { ok: false, error: 'Synchronisation non configurée.' };

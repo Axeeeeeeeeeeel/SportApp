@@ -19,7 +19,11 @@
   var email = '', formError = '', busy = false;
 
   // Pour l'en-tête et le Profil : connecté, et les données de l'appareil déjà rattachées à ce compte.
-  if (engine) root.Account = { connected: function () { var s = engine.status(); return s.signedIn && s.lastSync > 0; } };
+  if (engine) root.Account = {
+    connected: function () { var s = engine.status(); return s.signedIn && s.lastSync > 0; },
+    signedIn: function () { return engine.status().signedIn; },
+    call: function (name, payload) { return engine.call(name, payload); }
+  };
 
   function typing() {
     var a = doc.activeElement;

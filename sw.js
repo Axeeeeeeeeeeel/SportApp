@@ -46,7 +46,8 @@ function answer(request) {
       });
     };
     var network = fetch(request, { cache: 'no-cache' }).then(function (response) {
-      if (response.ok) cache.put(request, response.clone()).catch(function () {});
+      // Pas d'adresse à paramètres (retour de Strava avec son code).
+      if (response.ok && request.url.indexOf('?') === -1) cache.put(request, response.clone()).catch(function () {});
       return response;
     });
     // Réseau trop lent : servir le cache, sinon attendre quand même le réseau.
