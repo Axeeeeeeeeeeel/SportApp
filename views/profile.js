@@ -111,7 +111,7 @@
     if (root.Identity) container.appendChild(root.Identity.card());
     container.appendChild(card);
     container.appendChild(renderTable(result.zones));
-    if (root.StravaUI) root.StravaUI.profileCard(container); // affichage seul, views/activities.js
+    if (root.StravaUI) root.StravaUI.profileCard(container); // views/activities.js
   }
 
   App.registerView({ id: 'profil', title: 'Paramètres', sub: 'Profil', order: 6, render: render });

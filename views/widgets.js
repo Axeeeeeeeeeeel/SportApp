@@ -7,8 +7,6 @@
   var W = 340, H = 170, LEFT = 40, RIGHT = 8, TOP = 8, BOTTOM = 22;
   var SPORTS = [['velo', 'Vélo'], ['trail', 'Trail'], ['autre', 'Autres']];
 
-  // En mémoire seulement : rien d'intervals.icu n'est écrit dans le stockage.
-  var remote = { key: '', wellness: null, curves: {} };
   var draft = { metric: 'ctl', kind: 'chiffre', sport: '', days: 90 };
   var addOpen = null;   // null : ouvert seulement quand il n'y a aucun widget
   var editing = '';     // id du widget dont le réglage est ouvert
@@ -31,58 +29,7 @@
     return b;
   }
 
-  function refreshIfVisible() {
-    if (root.location.hash === '#' + VIEW) root.App.refresh();
-  }
-
   /* ---------- Données ---------- */
-
-  function credentials() {
-    var i = root.Store.get().intervals || {};
-    return {
-      athleteId: typeof i.athleteId === 'string' ? i.athleteId.trim() : '',
-      apiKey: typeof i.apiKey === 'string' ? i.apiKey.trim() : ''
-    };
-  }
-
-  function resetRemote(key) { remote = { key: key, wellness: null, curves: {} }; }
-
-  // Lance une lecture et garde son état ; une erreur reste affichée jusqu'à « Actualiser » (pas de boucle).
-  function read(entry, call) {
-    var mine = remote;
-    function fail(e) {
-      entry.status = 'error';
-      entry.error = e && e.message || 'Lecture d’intervals.icu impossible.';
-    }
-    try {
-      call(root.Intervals.create(credentials())).then(function (data) {
-        entry.status = 'ready';
-        entry.data = data;
-      }, fail).then(function () {
-        if (mine === remote) refreshIfVisible();
-      });
-    } catch (e) {
-      fail(e);
-    }
-    return entry;
-  }
-
-  function wellnessFor(from, now) {
-    var w = remote.wellness;
-    if (!w || w.from > from || w.to !== now) {
-      w = remote.wellness = { from: from, to: now, status: 'loading', data: [], error: '' };
-      read(w, function (client) { return client.wellness(from, now); });
-    }
-    return w;
-  }
-
-  function curveFor(days) {
-    if (!remote.curves[days]) {
-      var entry = remote.curves[days] = { status: 'loading', data: [], error: '' };
-      read(entry, function (client) { return client.powerCurve(days >= 365 ? '1y' : days + 'd'); });
-    }
-    return remote.curves[days];
-  }
 
   function hasPlan(history) {
     return Object.keys(history || {}).some(function (k) {
@@ -95,12 +42,11 @@
   function collect(widgets) {
     var now = today();
     var needs = lib().needs(widgets, now);
-    var c = credentials();
     var history = root.Store.get().history;
-    var out = { today: now, connected: !!c.apiKey, errors: [], loading: {}, hidden: 0, data: {}, plan: null };
+    var connected = root.TrainingLog.activities(now, now).status !== 'off';
+    var out = { today: now, connected: connected, errors: [], loading: {}, progress: '', data: {}, plan: null };
 
     if (!out.connected) {
-      resetRemote('');
       var span = Math.round((Date.parse(now) - Date.parse(needs.from)) / 86400000) + 1;
       var sample = root.Analysis.sample(now, Math.max(span, 90));
       var curves = {};
@@ -115,30 +61,32 @@
       return out;
     }
 
-    var key = c.athleteId + '|' + c.apiKey;
-    if (remote.key !== key) resetRemote(key);
     function note(entry, what) {
       if (entry.status === 'loading') out.loading[what] = true;
       if (entry.status === 'error' && out.errors.indexOf(entry.error) === -1) out.errors.push(entry.error);
     }
-    var activities = { list: [] };
+    var activities = { list: [] }, wellness = [];
+    if (needs.wellness) {
+      // La forme estimée demande 90 jours de mise en route avant la période affichée.
+      var start = root.Analysis.addDays(needs.from, -90);
+      var past = root.TrainingLog.activities(start, now);
+      note(past, 'wellness');
+      if (past.status !== 'loading') {
+        wellness = root.Analysis.formFromActivities(past.list, start, now).filter(function (w) { return w.date >= needs.from; });
+      }
+    }
     if (needs.activities) {
       activities = root.TrainingLog.activities(needs.from, now);
       note(activities, 'activities');
-      out.hidden = activities.hidden;
-    }
-    var wellness = { data: [] };
-    if (needs.wellness) {
-      wellness = wellnessFor(needs.from, now);
-      note(wellness, 'wellness');
     }
     var real = {};
     needs.curves.forEach(function (d) {
-      var entry = curveFor(d);
+      var entry = root.StravaData.efforts(d);
       note(entry, 'curve' + d);
-      real[d] = entry.data;
+      out.progress = out.progress || (entry.status === 'partial' ? root.StravaData.progressText(entry) : '');
+      real[d] = entry.power;
     });
-    out.data = { wellness: wellness.data, activities: activities.list, curves: real };
+    out.data = { wellness: wellness, activities: activities.list, curves: real };
     out.plan = { data: { history: history, activities: activities.list }, sample: false };
     return out;
   }
@@ -155,7 +103,6 @@
   function axisText(metric, v) {
     if (metric === 'temps') return Math.round(v / 6) / 10 + ' h';
     if (metric === 'prevu') return Math.round(v / 6) / 10 + ' h';
-    if (metric === 'sommeil') return Math.round(v * 10) / 10 + ' h';
     if (metric === 'allure') return lib().format(metric, v).replace(' /km', '');
     return String(Math.round(v * 10) / 10);
   }
@@ -439,7 +386,7 @@
       chart(card, w, result);
     }
     if (isPlan && !info.connected && !info.plan.sample) {
-      card.appendChild(el('p', 'meta', 'Sans intervals.icu, seules tes cases cochées comptent comme réalisé.'));
+      card.appendChild(el('p', 'meta', 'Sans Strava, seules tes cases cochées comptent comme réalisé.'));
     }
 
     var tools = el('div', 'wg-tools');
@@ -478,8 +425,8 @@
     var box = el('div', 'wg-status');
     if (!info.connected) {
       var warn = el('p', 'warn', 'Données d’exemple : les widgets marqués « exemple » ne montrent pas tes chiffres. ');
-      var link = el('a', '', 'Relier intervals.icu');
-      link.href = '#suivi';
+      var link = el('a', '', 'Connecter Strava');
+      link.href = '#activites';
       warn.appendChild(link);
       box.appendChild(warn);
       return box;
@@ -489,13 +436,10 @@
       p.setAttribute('role', 'alert');
       box.appendChild(p);
     });
-    if (info.hidden) {
-      box.appendChild(el('p', 'warn', info.hidden + ' activité(s) venant de Strava ne sont pas transmises par intervals.icu : les totaux sont incomplets.'));
-    }
+    if (info.progress) box.appendChild(el('p', 'meta', info.progress));
     var row = el('div', 'row');
-    row.appendChild(el('p', 'meta', 'Lecture seule d’intervals.icu.'));
+    row.appendChild(el('p', 'meta', 'Calculé à partir de tes activités Strava ; forme et charge sont des estimations. Powered by Strava'));
     row.appendChild(button('wg-reload', 'Actualiser', 'btn', function () {
-      resetRemote(remote.key);
       root.TrainingLog.reload();
       root.App.refresh();
     }));
@@ -514,7 +458,7 @@
       widgets.forEach(function (w, i) { grid.appendChild(widgetCard(w, i, widgets.length, info)); });
       container.appendChild(grid);
     } else {
-      container.appendChild(el('p', 'meta', 'Compose ton tableau de bord : forme, charge, volume, dénivelé, sommeil, prévu contre réalisé…'));
+      container.appendChild(el('p', 'meta', 'Compose ton tableau de bord : forme, charge, volume, dénivelé, prévu contre réalisé…'));
     }
     container.appendChild(addPanel(widgets.length));
   }

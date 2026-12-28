@@ -69,7 +69,7 @@
   function exportCard() {
     var c = card('Sauvegarder');
     c.appendChild(App.el('p', '', 'Tes données sont enregistrées dans ce navigateur. Exporte-les de temps en temps, et avant de changer d\'appareil.'));
-    c.appendChild(App.el('p', 'meta', 'La clé API intervals.icu n\'est pas dans le fichier. Le reste y est en clair (nom, photo, séances, courses) : garde-le pour toi.'));
+    c.appendChild(App.el('p', 'meta', 'Aucune donnée Strava n\'est dans le fichier. Le reste y est en clair (nom, photo, séances, courses) : garde-le pour toi.'));
     var file = shareFile();
     // Sur iPhone, la feuille de partage est la voie fiable, surtout dans l'application installée.
     var shareFirst = IOS && !!file;
@@ -186,7 +186,7 @@
       c.appendChild(App.el('p', '', IOS
         ? 'Sur iPhone : ouvre cette page dans Safari, touche Partager puis « Sur l\'écran d\'accueil ». Importe ta sauvegarde dans l\'application ainsi ajoutée, pas dans Safari : leurs données sont séparées.'
         : 'Sur iPhone : dans Safari, Partager puis « Sur l\'écran d\'accueil ». Sur Android : menu du navigateur puis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».'));
-      c.appendChild(App.el('p', 'meta', 'Ensuite, ouvre l\'application installée et restaure ta sauvegarde. La clé API intervals.icu se saisit à nouveau sur le téléphone.'));
+      c.appendChild(App.el('p', 'meta', 'Ensuite, ouvre l\'application installée et restaure ta sauvegarde. Strava se lit après connexion à ton compte, à nouveau sur le téléphone.'));
       if (pwa.state === 'installable') {
         c.appendChild(actions([button('backup-install', 'Installer l\'application', 'primary', function () { root.PWA.install(); })]));
       }

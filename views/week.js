@@ -307,7 +307,7 @@
     return list;
   }
 
-  // Lecture intervals.icu et rapprochement. Sans history.js (ou s'il échoue), on reste en cases manuelles.
+  // Lecture Strava et rapprochement. Sans history.js (ou s'il échoue), on reste en cases manuelles.
   function readLog(sessions, monday) {
     var result = { status: 'off', hidden: 0, error: '', bySession: {}, extras: [], done: null };
     var lib = root.TrainingLog;
@@ -341,7 +341,7 @@
     var m = matchOf(ctx, key);
     if (!m) return null;
     var full = m.status === 'fait';
-    return el('div', 'log' + (full ? '' : ' partial'), (full ? 'Fait' : 'Partiel') + ' · intervals.icu · ' + fmt(m.minutes) + ' réalisées');
+    return el('div', 'log' + (full ? '' : ' partial'), (full ? 'Fait' : 'Partiel') + ' · Strava · ' + fmt(m.minutes) + ' réalisées');
   }
 
   // ---------- Petits composants ----------
@@ -368,7 +368,7 @@
     return wrapper;
   }
 
-  // Case verrouillée quand intervals.icu atteste la séance.
+  // Case verrouillée quand Strava atteste la séance.
   function doneBox(ctx, key) {
     var box = el('div', 'checks');
     var auto = isAutoDone(ctx, key);
@@ -447,26 +447,22 @@
     var box = el('div', 'source');
     box.setAttribute('role', 'status');
     if (log.status === 'off') {
-      var line = el('p', 'meta', 'Coche tes séances à la main, ou connecte intervals.icu pour les reprendre automatiquement : ');
-      var link = el('a', '', 'onglet Suivi');
-      link.href = '#suivi';
+      var line = el('p', 'meta', 'Coche tes séances à la main, ou connecte Strava pour les reprendre automatiquement : ');
+      var link = el('a', '', 'onglet Activités');
+      link.href = '#activites';
       line.appendChild(link);
       box.appendChild(line);
       return box;
     }
     if (log.status === 'loading') {
-      box.appendChild(el('p', 'meta', 'Lecture des activités intervals.icu…'));
+      box.appendChild(el('p', 'meta', 'Lecture des activités Strava…'));
     } else if (log.status === 'error') {
-      box.appendChild(el('p', 'warn', 'intervals.icu : ' + (log.error || 'lecture impossible.') +
+      box.appendChild(el('p', 'warn', 'Strava : ' + (log.error || 'lecture impossible.') +
         ' Les cases manuelles restent disponibles.'));
     } else {
       box.appendChild(el('p', 'meta', ctx.monday > todayIso()
-        ? 'Semaine à venir : rien à reprendre d\'intervals.icu pour l\'instant.'
-        : 'Activités intervals.icu reprises.'));
-      if (log.hidden) {
-        box.appendChild(el('p', 'warn', 'Activités Strava masquées par intervals.icu : ' + log.hidden +
-          '. Leurs données ne sont pas transmises, coche ces séances à la main.'));
-      }
+        ? 'Semaine à venir : rien à reprendre de Strava pour l\'instant.'
+        : 'Activités Strava reprises. Powered by Strava'));
     }
     var reload = button('log-reload', 'btn', 'Actualiser', function () {
       root.TrainingLog.reload();
@@ -586,7 +582,7 @@
 
   // ---------- Avertissements ----------
 
-  // Minutes de course des semaines précédentes : le réalisé d'intervals.icu si la semaine est finie
+  // Minutes de course des semaines précédentes : le réalisé Strava si la semaine est finie
   // et la lecture complète, sinon le prévu enregistré. Une semaine inconnue est ignorée.
   function pastRunMinutes(monday) {
     var history = root.Store.get().history;
@@ -1036,7 +1032,7 @@
     var list = ctx.log.extras.filter(function (a) { return a.day === day.index; });
     if (!list.length) return null;
     var box = el('div', 'extras');
-    box.appendChild(el('h3', '', 'Non prévu · intervals.icu'));
+    box.appendChild(el('h3', '', 'Non prévu · Strava'));
     var items = el('ul');
     list.forEach(function (a) {
       var sport = sportOf(a);

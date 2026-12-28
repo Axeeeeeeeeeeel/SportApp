@@ -1,15 +1,11 @@
-/* Onglet Suivi : connexion à intervals.icu (lecture seule), import du profil et courbes. */
+/* Onglet Suivi : forme, charge, répartition et courbe de puissance, calculées à partir des activités Strava. */
 (function (root) {
   'use strict';
 
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var SPORTS = [['velo', 'Vélo'], ['trail', 'Trail'], ['autre', 'Autre']];
 
-  // En mémoire seulement : rien de ce qui vient d'intervals.icu n'est écrit dans le stockage.
-  var cache = { key: '', status: 'idle', data: null, errors: [] };
-  var profileImport = { status: 'idle', values: null, choice: null, message: '' };
   var showSample = false;
-  var generation = 0; // ignore les réponses arrivées après une déconnexion ou une actualisation
 
   function el(tag, className, text) { return root.App.el(tag, className, text); }
   function fmt(min) { return root.App.formatMinutes(min); }
@@ -21,18 +17,6 @@
     var d = new Date();
     function two(n) { return (n < 10 ? '0' : '') + n; }
     return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
-  }
-
-  function credentials() {
-    var i = root.Store.get().intervals || {};
-    return {
-      athleteId: typeof i.athleteId === 'string' ? i.athleteId : '',
-      apiKey: typeof i.apiKey === 'string' ? i.apiKey : ''
-    };
-  }
-
-  function refreshIfVisible() {
-    if (root.location.hash === '#suivi') root.App.refresh();
   }
 
   function button(id, label, className, onClick) {
@@ -58,108 +42,15 @@
     return box;
   }
 
-  // ---------- Chargement ----------
-
-  function resetData() {
-    generation++;
-    cache = { key: '', status: 'idle', data: null, errors: [] };
-    profileImport = { status: 'idle', values: null, choice: null, message: '' };
-  }
-
-  function load() {
-    var c = credentials();
-    var mine = ++generation;
-    var now = today();
-    // Un aperçu d'import en cours serait ignoré : on le remet au repos.
-    if (profileImport.status === 'loading') profileImport = { status: 'idle', values: null, choice: null, message: '' };
-    cache ={ key: c.athleteId + '|' + c.apiKey, status: 'loading', data: null, errors: [] };
-    var requests;
-    try {
-      var client = root.Intervals.create(c);
-      requests = [
-        client.wellness(root.Analysis.addDays(now, -96), now),
-        client.activities(root.Analysis.addDays(now, -90), now),
-        client.powerCurve('90d')
-      ];
-    } catch (e) {
-      cache.status = 'done';
-      cache.errors = [e.message];
-      return;
-    }
-    Promise.allSettled(requests).then(function (results) {
-      if (mine !== generation) return;
-      var errors = [];
-      results.forEach(function (r) {
-        var message = r.status === 'rejected' && (r.reason && r.reason.message || 'Erreur inattendue.');
-        if (message && errors.indexOf(message) < 0) errors.push(message);
-      });
-      var value = function (i) { return results[i].status === 'fulfilled' ? results[i].value : null; };
-      cache.status = 'done';
-      cache.errors = errors;
-      cache.data = { wellness: value(0), activities: value(1), power: value(2) };
-      refreshIfVisible();
-    });
-  }
-
   // ---------- Connexion ----------
 
-  function inputField(id, label, type, placeholder) {
-    var box = el('div', 'field');
-    var l = el('label', '', label);
-    l.htmlFor = id;
-    var input = el('input');
-    input.id = id;
-    input.type = type;
-    input.setAttribute('autocomplete', 'off');
-    input.setAttribute('spellcheck', 'false');
-    input.setAttribute('autocapitalize', 'off');
-    if (placeholder) input.placeholder = placeholder;
-    box.appendChild(l);
-    box.appendChild(input);
-    return { box: box, input: input };
-  }
-
   function loginCard() {
-    var section = card('Relier mon compte intervals.icu');
+    var section = card('Connecter Strava');
     section.appendChild(el('p', '',
-      'Une fois relié, tu retrouves ici ta forme, ta fatigue, ta charge et ta courbe de puissance. L\'application ne fait que lire : elle ne modifie rien sur ton compte.'));
-    var help = el('p', 'meta', 'Ta clé API et ton identifiant se trouvent sur ');
-    var link = el('a', '', 'intervals.icu/settings');
-    link.href = 'https://intervals.icu/settings';
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    help.appendChild(link);
-    help.appendChild(root.document.createTextNode(', tout en bas, dans « Developer Settings ».'));
-    section.appendChild(help);
-
-    var form = el('form', 'row');
-    var athlete = inputField('suivi-athlete', 'Identifiant athlète (facultatif)', 'text', 'ex. i12345');
-    var key = inputField('suivi-cle', 'Clé API', 'password');
-    var error = el('p', 'warn');
-    error.setAttribute('role', 'alert');
-    var submit = el('button', 'btn primary', 'Connecter');
-    submit.id = 'suivi-connecter';
-    submit.type = 'submit';
-    form.appendChild(athlete.box);
-    form.appendChild(key.box);
-    form.appendChild(submit);
-    form.addEventListener('submit', function (event) {
-      event.preventDefault();
-      var values = { athleteId: athlete.input.value.trim(), apiKey: key.input.value.trim() };
-      try {
-        root.Intervals.create(values); // valide le format, sans rien envoyer
-      } catch (e) {
-        error.textContent = e.message;
-        return;
-      }
-      resetData();
-      showSample = false;
-      root.Store.update(function (state) { state.intervals = values; });
-    });
-    section.appendChild(form);
-    section.appendChild(error);
-    section.appendChild(el('p', 'meta',
-      'La clé est enregistrée dans ce navigateur uniquement (stockage local, en clair) et envoyée seulement à intervals.icu. Évite de te connecter sur un ordinateur partagé.'));
+      'Une fois Strava connecté, tu retrouves ici ta forme, ta fatigue, ta charge et ta courbe de puissance. L\'application ne fait que lire.'));
+    var link = el('a', 'btn primary', 'Onglet Activités');
+    link.href = '#activites';
+    section.appendChild(link);
     section.appendChild(button('suivi-exemple', showSample ? 'Masquer l\'exemple' : 'Voir un exemple', 'btn', function () {
       showSample = !showSample;
       root.App.refresh();
@@ -167,140 +58,17 @@
     return section;
   }
 
-  function disconnect() {
-    resetData();
-    root.Store.update(function (state) { state.intervals = { athleteId: '', apiKey: '' }; });
-  }
-
-  function statusCard() {
-    var section = card('intervals.icu');
-    var status = el('p', 'meta', cache.status === 'loading' ? 'Chargement des données…'
-      : 'Compte enregistré sur ce navigateur. Lecture seule.');
+  function statusCard(log) {
+    var section = card('Strava');
+    var status = el('p', log.status === 'error' ? 'warn' : 'meta', log.status === 'loading' ? 'Lecture des activités Strava…'
+      : log.status === 'error' ? log.error : log.list.length + ' activités lues sur 6 mois. Powered by Strava');
     status.setAttribute('role', 'status');
     section.appendChild(status);
-    cache.errors.forEach(function (message) {
-      var p = el('p', 'warn', message);
-      p.setAttribute('role', 'alert');
-      section.appendChild(p);
-    });
-    var row = el('div', 'row');
-    var refresh = button('suivi-actualiser', 'Actualiser', 'btn', function () { load(); root.App.refresh(); });
-    refresh.disabled = cache.status === 'loading';
-    row.appendChild(refresh);
-    row.appendChild(button('suivi-deconnecter', 'Déconnecter et effacer la clé', 'btn danger', disconnect));
-    section.appendChild(row);
-    return section;
-  }
-
-  // ---------- Import du profil ----------
-
-  // Une valeur n'est proposée que si la page Profil l'accepterait.
-  function usable(field, value) {
-    if (typeof value !== 'number') return false;
-    var profile = {};
-    profile[field] = value;
-    try { root.SportZones.compute(profile); return true; } catch (e) { return false; }
-  }
-
-  function fetchProfile() {
-    var mine = generation;
-    profileImport = { status: 'loading', values: null, choice: null, message: '' };
-    var request;
-    try { request = root.Intervals.create(credentials()).profile(); }
-    catch (e) { request = Promise.reject(e); }
-    request.then(function (values) {
-      if (mine !== generation) return;
-      profileImport = { status: 'preview', values: values, choice: null, message: '' };
-      refreshIfVisible();
-    }, function (e) {
-      if (mine !== generation) return;
-      profileImport = { status: 'idle', values: null, choice: null, message: e && e.message || 'Import impossible.' };
-      refreshIfVisible();
-    });
-    root.App.refresh();
-  }
-
-  function importLines(values) {
-    var zones = root.SportZones;
-    var lines = [
-      { field: 'ftp', label: 'FTP', unit: ' W', options: [['FTP vélo', values.ftp]] },
-      { field: 'fcSeuil', label: 'FC seuil', unit: ' bpm',
-        options: [['réglage course', values.fcCourse], ['réglage vélo', values.fcVelo]] },
-      { field: 'allure10k', label: 'Allure 10 km', unit: ' /km',
-        options: [['meilleur 10 km des 90 derniers jours', values.allure10k],
-          ['allure seuil, approximation', values.allureSeuil]] }
-    ];
-    lines.forEach(function (line) {
-      line.options = line.options.filter(function (o) { return usable(line.field, o[1]); }).map(function (o) {
-        var text = line.field === 'allure10k' ? zones.formatPace(o[1]) : String(Math.round(o[1]));
-        return { value: text, text: text + line.unit + ' (' + o[0] + ')', approx: o[1] === values.allureSeuil && line.field === 'allure10k' };
-      });
-    });
-    return lines;
-  }
-
-  function importCard() {
-    var section = card('Importer mon profil');
     section.appendChild(el('p', 'meta',
-      'Reprends ta FTP, ta FC seuil et ton allure. Rien ne change avant que tu valides l\'aperçu.'));
-    if (profileImport.message) {
-      var message = el('p', 'warn', profileImport.message);
-      message.setAttribute('role', 'status');
-      section.appendChild(message);
-    }
-    if (profileImport.status !== 'preview') {
-      var start = button('suivi-import', profileImport.status === 'loading' ? 'Lecture…' : 'Voir l\'aperçu', 'btn', fetchProfile);
-      start.disabled = profileImport.status === 'loading';
-      section.appendChild(start);
-      return section;
-    }
-
-    var lines = importLines(profileImport.values);
-    var current = root.Store.get().profile;
-    if (!profileImport.choice) {
-      profileImport.choice = {};
-      lines.forEach(function (line) {
-        // Une allure seuil n'est qu'une approximation du 10 km : jamais cochée d'office.
-        var first = line.options[0];
-        profileImport.choice[line.field] = first && !first.approx ? first.value : '';
-      });
-    }
-    lines.forEach(function (line) {
-      var box = el('fieldset', 'import-line');
-      box.appendChild(el('legend', '', line.label + ' (actuel : ' + (current[line.field] || 'vide') + ')'));
-      if (!line.options.length) {
-        box.appendChild(el('p', 'meta', 'Aucune valeur exploitable sur intervals.icu.'));
-      } else {
-        line.options.concat([{ value: '', text: 'Ne pas changer' }]).forEach(function (option, i) {
-          var label = el('label', 'import-choice');
-          var radio = el('input');
-          radio.type = 'radio';
-          radio.name = 'import-' + line.field;
-          radio.id = 'suivi-import-' + line.field + '-' + i;
-          radio.checked = profileImport.choice[line.field] === option.value;
-          radio.addEventListener('change', function () { profileImport.choice[line.field] = option.value; });
-          label.appendChild(radio);
-          label.appendChild(el('span', '', option.text));
-          box.appendChild(label);
-        });
-      }
-      section.appendChild(box);
-    });
-    var row = el('div', 'row');
-    row.appendChild(button('suivi-import-appliquer', 'Appliquer au profil', 'btn primary', function () {
-      var choice = profileImport.choice;
-      var changed = Object.keys(choice).filter(function (field) { return choice[field]; });
-      profileImport = { status: 'idle', values: null, choice: null,
-        message: changed.length ? 'Profil mis à jour.' : 'Rien n\'a été changé.' };
-      root.Store.update(function (state) {
-        changed.forEach(function (field) { state.profile[field] = choice[field]; });
-      });
-    }));
-    row.appendChild(button('suivi-import-annuler', 'Annuler', 'btn', function () {
-      profileImport = { status: 'idle', values: null, choice: null, message: '' };
-      root.App.refresh();
-    }));
-    section.appendChild(row);
+      'Forme, fatigue, fraîcheur et charge sont des estimations de l\'application, pas des valeurs de Strava.'));
+    var refresh = button('suivi-actualiser', 'Actualiser', 'btn', function () { root.StravaData.reload(); root.App.refresh(); });
+    refresh.disabled = log.status === 'loading';
+    section.appendChild(refresh);
     return section;
   }
 
@@ -444,10 +212,15 @@
     return fmt(secs / 60);
   }
 
-  function powerCard(power, sample) {
+  function powerCard(power, sample, progress) {
     var points = (power || []).filter(function (p) { return p.secs > 0 && p.watts > 0; });
-    if (points.length < 2) return emptyCard('Courbe de puissance vélo', sample);
+    if (points.length < 2) {
+      var none = emptyCard('Courbe de puissance vélo', sample);
+      if (progress) none.appendChild(el('p', 'meta', progress));
+      return none;
+    }
     var section = card('Courbe de puissance vélo', sample);
+    if (progress) section.appendChild(el('p', 'meta', progress));
     var first = points[0].secs, last = points[points.length - 1].secs;
     var top = Math.max.apply(null, points.map(function (p) { return p.watts; }));
     var f = frame('Meilleure puissance moyenne selon la durée, de ' + duration(first) + ' à ' + duration(last) + '.',
@@ -477,30 +250,30 @@
       grid.appendChild(weeklyCard(data.activities.list, sample));
       grid.appendChild(splitCard(data.activities.list, sample));
     }
-    if (data.power) grid.appendChild(powerCard(data.power, sample));
+    if (data.power) grid.appendChild(powerCard(data.power, sample, data.progress));
     return grid;
   }
 
   function render(container) {
-    var c = credentials();
-    if (!c.apiKey) {
+    var now = today();
+    // 90 jours affichés et 90 jours de mise en route pour les moyennes.
+    var from = root.Analysis.addDays(now, -180);
+    var log = root.TrainingLog.activities(from, now);
+    if (log.status === 'off') {
       container.appendChild(loginCard());
       if (showSample) {
         container.appendChild(el('p', 'warn', 'Données d\'exemple : ce ne sont pas les tiennes.'));
-        container.appendChild(dashboard(root.Analysis.sample(today()), true));
+        container.appendChild(dashboard(root.Analysis.sample(now), true));
       }
       return;
     }
-    if (cache.status === 'idle' || cache.key !== c.athleteId + '|' + c.apiKey) load();
-    container.appendChild(statusCard());
-    container.appendChild(importCard());
-    if (cache.data) {
-      var hidden = cache.data.activities && cache.data.activities.hidden;
-      if (hidden) {
-        container.appendChild(el('p', 'warn', hidden + ' activité(s) venant de Strava ne sont pas transmises par intervals.icu : la charge et la répartition sont incomplètes.'));
-      }
-      container.appendChild(dashboard(cache.data, false));
-    }
+    container.appendChild(statusCard(log));
+    if (log.status === 'loading') return;
+    var efforts = root.StravaData.efforts(90);
+    container.appendChild(dashboard({
+      wellness: root.Analysis.formFromActivities(log.list, from, now), activities: log,
+      power: efforts.power, progress: root.StravaData.progressText(efforts)
+    }, false));
   }
 
   root.App.registerView({ id: 'suivi', title: 'Suivi', sub: 'Courbes', order: 2, render: render });

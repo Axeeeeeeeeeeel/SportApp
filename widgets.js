@@ -12,11 +12,11 @@
   // source : wellness (un point par jour), activities (une ligne par activité), plan (semaines), curve (records).
   // agg : sum (cumul), avg (moyenne), last (dernière valeur connue).
   var METRICS = [
-    { id: 'forme', label: 'Forme et fatigue (CTL, ATL)', source: 'wellness', agg: 'last', types: ['courbe'], lines: ['ctl', 'atl'] },
-    { id: 'ctl', label: 'Forme (CTL)', source: 'wellness', agg: 'last', types: ['chiffre', 'courbe'] },
-    { id: 'atl', label: 'Fatigue (ATL)', source: 'wellness', agg: 'last', types: ['chiffre', 'courbe'] },
-    { id: 'tsb', label: 'Fraîcheur (TSB)', source: 'wellness', agg: 'last', types: ['chiffre', 'courbe'] },
-    { id: 'charge', label: 'Charge', source: 'activities', agg: 'sum', field: 'load', types: ALL, sports: ACT_SPORTS },
+    { id: 'forme', label: 'Forme et fatigue (estimation)', source: 'wellness', agg: 'last', types: ['courbe'], lines: ['ctl', 'atl'] },
+    { id: 'ctl', label: 'Forme (estimation)', source: 'wellness', agg: 'last', types: ['chiffre', 'courbe'] },
+    { id: 'atl', label: 'Fatigue (estimation)', source: 'wellness', agg: 'last', types: ['chiffre', 'courbe'] },
+    { id: 'tsb', label: 'Fraîcheur (estimation)', source: 'wellness', agg: 'last', types: ['chiffre', 'courbe'] },
+    { id: 'charge', label: 'Charge (estimation)', source: 'activities', agg: 'sum', field: 'load', types: ALL, sports: ACT_SPORTS },
     { id: 'temps', label: 'Temps d’entraînement', source: 'activities', agg: 'sum', field: 'minutes', types: ALL, sports: ACT_SPORTS },
     { id: 'distance', label: 'Distance', source: 'activities', agg: 'sum', field: 'distance', unit: 'km', types: ALL, sports: ACT_SPORTS },
     { id: 'denivele', label: 'Dénivelé positif', source: 'activities', agg: 'sum', field: 'elevation', unit: 'm', types: ALL, sports: ACT_SPORTS },
@@ -24,10 +24,6 @@
     { id: 'puissanceNP', label: 'Puissance pondérée (vélo)', source: 'activities', agg: 'avg', field: 'npWatts', unit: 'W', types: ALL, sports: ['velo'] },
     { id: 'allure', label: 'Allure moyenne (course et trail)', source: 'activities', agg: 'avg', field: 'pace', unit: '/km', types: ['chiffre', 'courbe'], sports: ['trail'] },
     { id: 'records', label: 'Courbe de puissance (records)', source: 'curve', unit: 'W', types: ['courbe'] },
-    { id: 'sommeil', label: 'Sommeil', source: 'wellness', agg: 'avg', field: 'sleepSecs', types: ALL },
-    { id: 'poids', label: 'Poids', source: 'wellness', agg: 'last', field: 'weight', unit: 'kg', types: ['chiffre', 'courbe'] },
-    { id: 'fcRepos', label: 'FC de repos', source: 'wellness', agg: 'avg', field: 'restingHR', unit: 'bpm', types: ['chiffre', 'courbe'] },
-    { id: 'vfc', label: 'Variabilité cardiaque (VFC)', source: 'wellness', agg: 'avg', field: 'hrv', unit: 'ms', types: ['chiffre', 'courbe'] },
     { id: 'prevu', label: 'Prévu contre réalisé', source: 'plan', agg: 'sum', types: ['barres', 'chiffre'], sports: ['tous', 'velo', 'trail', 'renfo'] }
   ];
 
@@ -190,7 +186,7 @@
     if (id === 'tsb') return isNumber(w.ctl) && isNumber(w.atl) ? w.ctl - w.atl : null;
     var v = w[m.field];
     if (!isNumber(v) || v <= 0) return null;
-    return m.id === 'sommeil' ? v / 3600 : v;
+    return v;
   }
 
   // Numérateur et poids d'une activité : un cumul a un poids 1, une moyenne est pondérée.
@@ -371,7 +367,6 @@
   function format(id, value) {
     if (value === null || value === undefined || !isFinite(value)) return '—';
     if (id === 'temps') return minutesText(value);
-    if (id === 'sommeil') return minutesText(value * 60);
     if (id === 'allure') return clock(value, ':') + ' /km';
     var decimals = id === 'poids' || (id === 'distance' && value < 100) ? 1 : 0;
     var p = Math.pow(10, decimals);

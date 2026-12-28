@@ -325,11 +325,11 @@
     live.setAttribute('role', 'status');
     card.appendChild(live);
     if (data.status === 'off') {
-      card.appendChild(el('p', 'meta', '« Fait » reprend tes cases cochées. Connecte intervals.icu (onglet Suivi) pour le réalisé.'));
+      card.appendChild(el('p', 'meta', '« Fait » reprend tes cases cochées. Connecte Strava (onglet Activités) pour le réalisé.'));
     } else if (data.status === 'loading') {
-      card.appendChild(el('p', 'meta', 'Lecture des activités intervals.icu…'));
+      card.appendChild(el('p', 'meta', 'Lecture des activités Strava…'));
     } else if (data.status === 'error') {
-      card.appendChild(el('p', 'warn', 'intervals.icu : ' + (data.error || 'lecture impossible.')));
+      card.appendChild(el('p', 'warn', 'Strava : ' + (data.error || 'lecture impossible.')));
     }
     return card;
   }

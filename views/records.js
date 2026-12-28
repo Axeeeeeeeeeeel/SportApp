@@ -2,13 +2,11 @@
 (function (root) {
   'use strict';
 
-  var PERIODS = [['42d', '42 jours'], ['90d', '90 jours'], ['1y', '1 an']];
+  var PERIODS = [['42d', '42 jours', 42], ['90d', '90 jours', 90], ['1y', '1 an', 365]];
   var DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
   var SPORTS = { velo: 'Vélo', trail: 'Trail', renfo: 'Renfo' };
   var STATUS = { fait: 'Fait', partiel: 'Partiel', avenir: 'À venir' };
 
-  // En mémoire seulement : rien d'intervals.icu n'est écrit dans le stockage.
-  var curves = { key: '', items: {} };
   var form = { event: 'power-1200', value: '', date: '', error: '' };
   var weekShown = '';
 
@@ -61,60 +59,27 @@
     return wrap;
   }
 
-  function credentials() {
-    var i = root.Store.get().intervals || {};
-    return {
-      athleteId: typeof i.athleteId === 'string' ? i.athleteId.trim() : '',
-      apiKey: typeof i.apiKey === 'string' ? i.apiKey.trim() : ''
-    };
-  }
-
   function value(kind, v) { return kind === 'power' ? Math.round(v) + ' W' : R().formatTime(v); }
 
   function pace(meters, secs) { return R().formatTime(secs / meters * 1000) + ' /km'; }
 
-  /* ---------- Records : intervals.icu ---------- */
-
-  // Une lecture par type et par période ; une erreur reste affichée jusqu'à « Actualiser ».
-  function curve(kind, period) {
-    var name = kind + period;
-    var items = curves.items;
-    if (items[name]) return items[name];
-    var entry = items[name] = { status: 'loading', data: [], error: '' };
-    function fail(e) {
-      entry.status = 'error';
-      entry.error = e && e.message || 'Lecture d’intervals.icu impossible.';
-    }
-    try {
-      var client = root.Intervals.create(credentials());
-      (kind === 'power' ? client.powerCurve(period) : client.paceCurve(period)).then(function (data) {
-        entry.status = 'ready';
-        entry.data = data;
-      }, fail).then(function () {
-        if (items === curves.items && root.location.hash === '#records') root.App.refresh();
-      });
-    } catch (e) {
-      fail(e);
-    }
-    return entry;
-  }
-
   function onlineCard(container, kind, title) {
     var section = card(title);
     var keys = kind === 'power' ? R().POWER_KEYS : R().PACE_KEYS;
-    var reads = PERIODS.map(function (p) { return curve(kind, p[0]); });
-    var error = reads.filter(function (r) { return r.status === 'error'; })[0];
-    if (error) {
-      var warn = el('p', 'warn', error.error);
-      warn.setAttribute('role', 'alert');
-      section.appendChild(warn);
-    } else if (reads.some(function (r) { return r.status === 'loading'; })) {
-      section.appendChild(el('p', 'meta', 'Chargement…'));
-    } else {
+    // La période la plus longue d'abord : elle contient les deux autres.
+    var reads = PERIODS.slice().reverse().map(function (p) { return root.StravaData.efforts(p[2]); }).reverse();
+    var state = reads[2];
+    var text = root.StravaData.progressText(state);
+    if (text) {
+      var line = el('p', state.status === 'error' ? 'warn' : 'meta', text);
+      line.setAttribute('role', 'status');
+      section.appendChild(line);
+    }
+    if (state.status === 'ready' || state.status === 'partial' || state.done) {
       var rows = [], trend = [];
       keys.forEach(function (k) {
         var values = reads.map(function (r) {
-          return kind === 'power' ? R().powerAt(r.data, k[0]) : R().timeAt(r.data, k[0]);
+          return kind === 'power' ? R().powerAt(r.power, k[0]) : R().timeAt(r.pace, k[0]);
         });
         if (values.every(function (v) { return v === null; })) return;
         rows.push([k[1]].concat(values.map(function (v) {
@@ -132,7 +97,7 @@
         section.appendChild(table([kind === 'power' ? 'Durée' : 'Distance'].concat(PERIODS.map(function (p) { return p[1]; })), rows));
         if (trend.length) section.appendChild(el('p', 'meta', 'Sur 90 jours, par rapport à ton meilleur sur 1 an : ' + trend.join(' · ') + '.'));
       } else {
-        section.appendChild(el('p', 'meta', 'Aucun effort de ce type sur intervals.icu.'));
+        section.appendChild(el('p', 'meta', 'Aucun effort de ce type trouvé sur Strava.'));
       }
     }
     container.appendChild(section);
@@ -236,35 +201,33 @@
   }
 
   function renderRecords(container) {
-    var c = credentials();
-    if (c.apiKey) {
-      var key = c.athleteId + '|' + c.apiKey;
-      if (curves.key !== key) curves = { key: key, items: {} };
+    var connected = root.StravaData.connection().state === 'on';
+    if (connected) {
       var row = el('div', 'row');
-      row.appendChild(el('p', 'meta', 'Meilleurs efforts lus sur intervals.icu (lecture seule).'));
+      row.appendChild(el('p', 'meta', 'Meilleurs efforts calculés à partir de tes activités Strava (puissance : capteur seulement). Powered by Strava'));
       row.appendChild(button('rec-reload', 'Actualiser', 'btn', function () {
-        curves = { key: key, items: {} };
+        root.StravaData.reload();
         root.App.refresh();
       }));
       container.appendChild(row);
       onlineCard(container, 'power', 'Puissance vélo');
       onlineCard(container, 'pace', 'Course');
+      container.appendChild(addCard());
     } else {
-      curves = { key: '', items: {} };
       var p = el('p', 'meta', 'Note tes records à la main, ou ');
-      var link = el('a', '', 'relie intervals.icu');
-      link.href = '#suivi';
+      var link = el('a', '', 'connecte Strava');
+      link.href = '#activites';
       p.appendChild(link);
-      p.appendChild(root.document.createTextNode(' pour les lire automatiquement.'));
+      p.appendChild(root.document.createTextNode(' pour les calculer automatiquement.'));
       container.appendChild(p);
       container.appendChild(addCard());
     }
     var grid = el('div', 'grid');
     manualCards(grid);
     if (grid.children.length) {
-      if (c.apiKey) container.appendChild(el('h2', '', 'Records notés à la main'));
+      if (connected) container.appendChild(el('h2', '', 'Records notés à la main'));
       container.appendChild(grid);
-    } else if (!c.apiKey) {
+    } else if (!connected) {
       container.appendChild(el('p', 'meta', 'Aucun record noté pour l’instant.'));
     }
   }
@@ -276,7 +239,6 @@
     var now = today();
     var current = root.Store.mondayOf();
     var monday = weekShown || current;
-    var connected = !!credentials().apiKey;
     var data = root.TrainingLog.activities(R().addDays(monday, -28), R().addDays(monday, 6));
 
     var nav = el('div', 'row');
@@ -292,8 +254,8 @@
     nav.appendChild(next);
     container.appendChild(nav);
 
-    if (connected && data.status === 'loading') {
-      container.appendChild(el('p', 'meta', 'Lecture des activités intervals.icu…'));
+    if (data.status === 'loading') {
+      container.appendChild(el('p', 'meta', 'Lecture des activités Strava…'));
       return;
     }
     if (data.status === 'error') {
@@ -321,10 +283,9 @@
     stat('Réalisé', fmt(r.done));
     stat('Faites', r.counts.fait + ' / ' + r.sessions.length);
     stat(online ? 'Non faites' : 'Non cochées', String(r.counts.manque));
-    if (online) stat('Charge', String(Math.round(r.volume)));
+    if (online) stat('Charge estimée', String(Math.round(r.volume)));
     summary.appendChild(stats);
-    if (!online) summary.appendChild(el('p', 'meta', 'Sans intervals.icu, le réalisé vient de tes cases cochées et la charge n’est pas connue.'));
-    if (data.hidden) summary.appendChild(el('p', 'warn', data.hidden + ' activité(s) venant de Strava ne sont pas transmises : le bilan est incomplet.'));
+    if (!online) summary.appendChild(el('p', 'meta', 'Sans Strava, le réalisé vient de tes cases cochées et la charge n’est pas connue.'));
 
     var what = r.unit === 'charge' ? 'charge' : 'durée réalisée';
     var trend;

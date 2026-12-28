@@ -1,4 +1,4 @@
-// Séances prévues contre réalisé : rapprochement pur et lecture des activités intervals.icu.
+// Séances prévues contre réalisé : rapprochement pur et lecture du réalisé.
 // Script classique (global TrainingLog) et module Node.
 (function (root) {
   'use strict';
@@ -108,95 +108,16 @@
     return { bySession: bySession, extras: extras, done: done, planned: planned };
   }
 
-  /* ---------- Lecture d'intervals.icu : cache en mémoire seulement ---------- */
+  /* ---------- Réalisé : Strava (strava-data.js) ---------- */
 
-  var cache = {};     // 'oldest|newest' -> entrée
-  var identite = '';  // identifiants auxquels le cache appartient
-  var generation = 0; // écarte les réponses arrivées après un vidage
+  // {status:'off'|'loading'|'ready'|'error', list, hidden, error}
+  function activities(oldest, newest) {
+    if (!root.StravaData) return { status: 'off', list: [], hidden: 0, error: '' };
+    return root.StravaData.activities(oldest, newest);
+  }
 
   function reload() {
-    cache = {};
-    generation++;
-  }
-
-  function aujourdHui() {
-    var d = new Date();
-    function deux(n) { return (n < 10 ? '0' : '') + n; }
-    return d.getFullYear() + '-' + deux(d.getMonth() + 1) + '-' + deux(d.getDate());
-  }
-
-  function identifiants() {
-    var etat = root.Store ? root.Store.get() : null;
-    var i = etat && estObjet(etat.intervals) ? etat.intervals : {};
-    return {
-      athleteId: typeof i.athleteId === 'string' ? i.athleteId.trim() : '',
-      apiKey: typeof i.apiKey === 'string' ? i.apiKey.trim() : ''
-    };
-  }
-
-  function reponse(status, list, hidden, error) {
-    return { status: status, list: list || [], hidden: hidden || 0, error: error || '' };
-  }
-
-  function entre(list, oldest, newest) {
-    return list.filter(function (a) { return a.date >= oldest && a.date <= newest; });
-  }
-
-  // Une plage déjà lue couvre la demande. Avec des activités masquées, on ne sait pas
-  // à quelles dates elles tombent : la plage exacte est alors relue.
-  function couvrante(oldest, newest) {
-    var cles = Object.keys(cache);
-    for (var i = 0; i < cles.length; i++) {
-      var e = cache[cles[i]];
-      if (e.oldest <= oldest && e.newest >= newest && e.status !== 'error' && !e.hidden) return e;
-    }
-    return null;
-  }
-
-  function activities(oldest, newest) {
-    var c = identifiants();
-    if (!c.apiKey) {
-      if (identite) { identite = ''; reload(); }
-      return reponse('off');
-    }
-    var signature = c.athleteId + '|' + c.apiKey;
-    if (signature !== identite) {
-      reload();
-      identite = signature;
-    }
-    var jour = aujourdHui();
-    if (numeroJour(oldest) === null || numeroJour(newest) === null || oldest > newest || oldest > jour) {
-      return reponse('ready');
-    }
-    var fin = newest > jour ? jour : newest;
-    var entree = cache[oldest + '|' + fin] || couvrante(oldest, fin);
-    if (!entree) entree = lire(c, oldest, fin);
-    return reponse(entree.status, entre(entree.list, oldest, fin), entree.hidden, entree.error);
-  }
-
-  function lire(c, oldest, newest) {
-    var entree = { oldest: oldest, newest: newest, status: 'loading', list: [], hidden: 0, error: '' };
-    cache[oldest + '|' + newest] = entree;
-    var mienne = generation;
-
-    function echec(e) {
-      entree.status = 'error';
-      entree.error = e && e.message || 'Lecture d’intervals.icu impossible.';
-    }
-    function arrivee() {
-      if (mienne === generation && root.App) root.App.refresh();
-    }
-
-    try {
-      root.Intervals.create(c).activities(oldest, newest).then(function (r) {
-        entree.status = 'ready';
-        entree.list = r.list;
-        entree.hidden = r.hidden;
-      }, echec).then(arrivee);
-    } catch (e) {
-      echec(e); // identifiants refusés avant toute requête : visible dès ce retour
-    }
-    return entree;
+    if (root.StravaData) root.StravaData.reload();
   }
 
   var api = { match: match, activities: activities, reload: reload };

@@ -183,7 +183,7 @@
       engine.signOut().then(function () { App.refresh(); });
     }));
     c.appendChild(row(buttons));
-    c.appendChild(App.el('p', 'meta', 'La clé API intervals.icu n\'est jamais envoyée : saisis-la sur chaque appareil. Se déconnecter ne supprime aucune donnée, ni ici ni sur le compte.'));
+    c.appendChild(App.el('p', 'meta', 'Les données Strava ne sont ni envoyées ni synchronisées : chaque appareil les lit directement. Se déconnecter ne supprime aucune donnée, ni ici ni sur le compte.'));
     return c;
   }
 

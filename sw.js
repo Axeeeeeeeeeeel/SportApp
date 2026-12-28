@@ -1,5 +1,5 @@
 /* Usage hors ligne : le réseau d'abord (toujours la dernière version), le cache s'il ne répond pas.
-   Seuls les fichiers de l'application sont gardés : les appels à intervals.icu ne passent pas par ici. */
+   Seuls les fichiers de l'application sont gardés : les appels à Supabase et à Strava ne passent pas par ici. */
 'use strict';
 
 var CACHE = 'sportapp-fichiers-v1';
