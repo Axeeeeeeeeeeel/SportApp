@@ -1,0 +1,30 @@
+/* Composants propres à l'onglet Suivi. */
+.sample-badge { border: 1px dashed var(--muted); }
+
+.chart { display: block; width: 100%; max-width: 560px; height: auto; }
+.chart text { fill: var(--muted); font-size: 10px; }
+.chart .gridline { stroke: var(--border); }
+.chart .axis-zero { stroke: var(--muted); }
+.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.chart .ctl { stroke: var(--velo); }
+.chart .atl { stroke: var(--renfo); stroke-dasharray: 5 3; }
+.chart .tsb, .chart .power { stroke: var(--accent); }
+.chart .bar { fill: var(--accent); opacity: .75; }
+.chart .bar.current { opacity: 1; stroke: var(--text); stroke-dasharray: 3 2; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .85rem; color: var(--muted); }
+.legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.swatch { width: 18px; border-top: 3px solid var(--velo); }
+.swatch.atl { border-top: 3px dashed var(--renfo); }
+
+.split-bar { display: flex; height: 18px; gap: 2px; border-radius: 4px; overflow: hidden; margin-bottom: 10px; }
+.split-segment { flex-basis: 0; }
+.split-segment.seg-velo { background: var(--velo); }
+.split-segment.seg-trail { background: var(--trail); }
+.split-segment.seg-autre { background: var(--muted); }
+.split-stat { border-left: 4px solid var(--muted); padding-left: 8px; }
+.split-stat.seg-velo { border-left-color: var(--velo); }
+.split-stat.seg-trail { border-left-color: var(--trail); }
+
+.import-line { margin: 8px 0; }
+.import-choice { display: flex; align-items: baseline; gap: 6px; margin: 3px 0; }

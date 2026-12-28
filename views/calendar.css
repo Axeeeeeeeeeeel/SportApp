@@ -1,0 +1,41 @@
+/* « Calendrier » : grille du mois sur 7 colonnes (375 px compris), année en vignettes. */
+.cal-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.cal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.cal-head { color: var(--muted); font-size: .75rem; font-weight: 600; text-align: center; margin-bottom: 3px; }
+.btn.cal-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px;
+  min-width: 0; min-height: 56px; padding: 3px 1px; overflow: hidden; }
+.btn.cal-day.out { opacity: .45; }
+.btn.cal-day.race { background: #fff1e6; }
+.btn.cal-day.today { border: 2px solid var(--accent); }
+.btn.cal-day.selected { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+.cal-num { font-weight: 600; font-size: .85rem; }
+.cal-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72rem; }
+.cal-prio { display: inline-block; min-width: 1.5em; margin-right: 6px; border-radius: 4px; font-size: .72rem;
+  font-weight: 700; text-align: center; color: #fff; background: var(--muted); }
+.cal-day .cal-prio { margin: 0; }
+.cal-prio.prio-A { background: var(--danger); }
+.cal-prio.prio-B { background: var(--accent-dark); }
+.cal-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--velo); }
+.dot.trail { border-color: var(--trail); }
+.dot.renfo { border-color: var(--renfo); }
+.dot.extra { border-color: var(--muted); background: var(--muted); }
+.dot.fait { background: var(--velo); }
+.dot.trail.fait { background: var(--trail); }
+.dot.renfo.fait { background: var(--renfo); }
+.dot.partiel { background: linear-gradient(90deg, var(--velo) 50%, transparent 50%); }
+.dot.trail.partiel { background: linear-gradient(90deg, var(--trail) 50%, transparent 50%); }
+.cal-week { margin: 2px 0 10px; font-size: .8rem; }
+.cal-races { list-style: none; margin: 0; padding: 0; }
+.cal-race { padding: 8px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.cal-notes { white-space: pre-line; }
+.cal-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 8px 12px; }
+.cal-fields input, .cal-fields select, .cal-fields textarea { width: 100%; min-width: 0; }
+.cal-year { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px; margin-bottom: 12px; }
+.cal-year .card { margin: 0; }
+.cal-mini ul { list-style: none; margin: 4px 0 0; padding: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 560px) {
+  .cal-month { padding: 8px 6px; }
+  .cal-day .cal-name { display: none; }
+}

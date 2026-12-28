@@ -1,0 +1,8 @@
+/* Onglet « À propos » : une carte par rubrique, lisibles sur téléphone. */
+.about { max-width: 760px; }
+.about p { white-space: normal; margin: 8px 0; }
+.about h3 { margin: 12px 0 4px; }
+.about li { margin-bottom: 4px; }
+.about table { margin: 8px 0; }
+.about th, .about td { vertical-align: top; }
+.about tr > th:first-child { font-weight: 600; }

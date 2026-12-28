@@ -1,0 +1,46 @@
+/* Questionnaire « Personnalisation des séances ». */
+.pref-card { max-width: 760px; }
+.pref-card .field { margin-bottom: 10px; }
+.pref-question { margin: 0 0 14px; }
+.pref-question legend { margin-bottom: 6px; }
+.pref-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.pref-chip { position: relative; display: inline-flex; }
+.pref-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pref-chip span {
+  min-width: 44px;
+  padding: 7px 12px;
+  text-align: center;
+  font-weight: 600;
+  font-size: .9rem;
+  background: var(--card);
+  border: 1px solid #c9c9d1;
+  border-radius: 999px;
+}
+.pref-chip input:checked + span { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
+.pref-chip input:hover + span { border-color: var(--accent); }
+.pref-chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.pref-day {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+}
+.pref-day select { width: 100%; }
+.pref-day-head { border-top: 0; color: var(--muted); font-size: .75rem; font-weight: 700; text-transform: uppercase; }
+.pref-day-name { font-weight: 600; }
+
+.pref-warnings { margin: 0 0 12px; padding-left: 20px; }
+.pref-summary { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 4px 12px; margin: 6px 0 12px; }
+.pref-summary dt { color: var(--muted); }
+.pref-summary dd { margin: 0; }
+.pref-status { min-height: 1.45em; margin: 0 0 8px; font-weight: 600; }
+
+@media (max-width: 420px) {
+  .pref-day { grid-template-columns: 4.8em minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+  .pref-summary { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .pref-summary dd { margin-bottom: 6px; }
+}

@@ -1,0 +1,19 @@
+/* « Ma semaine » : la réserve à côté des jours (au-dessus sur petit écran). */
+.mw-layout { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.mw-pool > summary { margin: 0; color: var(--text); }
+.mw-pool h3 { margin-top: 12px; }
+.mw-week { min-width: 0; }
+.mw-day { overflow-wrap: anywhere; }
+.mw-day.over { border: 2px dashed var(--accent); background: #fff7ef; }
+.mw-total { margin-left: 10px; font-weight: 400; }
+.mw-item { margin: 8px 0; padding: 6px 10px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); border-radius: 6px; background: var(--card); cursor: grab; }
+.mw-title { font-weight: 700; }
+.mw-actions, .mw-days { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.mw-days .btn { min-width: 3.4em; }
+.mw-follow, .mw-done { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; }
+.mw-follow { font-weight: 700; }
+.mw-week-total { font-weight: 700; margin: 6px 0; }
+
+@media (max-width: 760px) {
+  .mw-layout { grid-template-columns: minmax(0, 1fr); }
+}

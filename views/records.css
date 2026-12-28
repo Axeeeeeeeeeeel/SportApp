@@ -1,0 +1,6 @@
+/* Sous-onglets « Records » et « Bilan ». */
+.rec-table { width: 100%; }
+.rec-history { list-style: none; margin: 8px 0 0; padding: 0; }
+.rec-history li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.rec-history .badge { margin-left: 0; }
+.rec-history .btn { margin-left: auto; padding: 2px 8px; font-size: .8rem; }

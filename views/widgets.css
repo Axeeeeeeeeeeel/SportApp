@@ -1,0 +1,26 @@
+/* Composants propres au sous-onglet « Suivi personnalisé » (graphiques : voir tracking.css). */
+.wg-card { display: flex; flex-direction: column; }
+.wg-card p { margin: 2px 0; }
+.wg-value { font-size: 2.2rem; }
+.wg-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 10px; }
+.wg-tools .btn { padding: 4px 10px; font-size: .85rem; }
+.wg-card > .row, .wg-add .row { margin: 10px 0; }
+.wg-card .field, .wg-add .field { max-width: 100%; }
+.wg-add .btn { margin-right: 8px; }
+.wg-status p { margin: 0 0 8px; }
+
+.chart .bar.planned { fill: #f9cdb2; opacity: 1; }
+.chart .bar.done { opacity: 1; }
+.chart .bar.seg-velo { fill: var(--velo); opacity: 1; }
+.chart .bar.seg-trail { fill: var(--trail); opacity: 1; }
+.chart .bar.seg-autre { fill: var(--muted); opacity: 1; }
+.chart .dot { fill: var(--accent); }
+.chart .dot.ctl { fill: var(--velo); }
+.chart .dot.atl { fill: var(--renfo); }
+
+.wg-key { width: 14px; height: 4px; background: var(--accent); }
+.wg-key.ctl, .wg-key.seg-velo { background: var(--velo); }
+.wg-key.atl { background: var(--renfo); }
+.wg-key.seg-trail { background: var(--trail); }
+.wg-key.seg-autre { background: var(--muted); }
+.wg-key.planned { background: #f9cdb2; }

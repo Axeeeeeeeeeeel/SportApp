@@ -1,0 +1,8 @@
+/* Composants propres à l'onglet Historique. */
+.hist-status { align-items: center; margin-bottom: 8px; }
+.hist-status p { margin: 0; }
+.hist-chart { gap: 3px; }
+.hist-chart .bar-label { font-size: .65rem; line-height: 1.2; white-space: pre-line; overflow: hidden; }
+.hist-table { width: 100%; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+.hist-table th, .hist-table td { padding-right: 8px; white-space: nowrap; }
+.hist-total th, .hist-total td { font-weight: 700; }

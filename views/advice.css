@@ -1,0 +1,35 @@
+/* Onglet « Conseils ». */
+.advice-page { max-width: 760px; margin: 0 auto; overflow-wrap: anywhere; }
+.advice-banner { border-left: 4px solid var(--accent); }
+.advice-banner p { margin: 4px 0 0; }
+
+.advice-toc-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.advice-toc-btn { text-align: left; }
+.advice-toc:focus:not(:focus-visible), .advice-topic h2:focus:not(:focus-visible) { outline: none; }
+.advice-topic h2 { scroll-margin-top: 12px; }
+.advice-toc { scroll-margin-top: 12px; }
+
+.advice-intro { margin: 0 0 12px; padding: 8px 10px; background: var(--bg); border-radius: 6px; color: var(--muted); font-size: .9rem; }
+.advice-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.advice-item { padding: 12px 0; border-top: 1px solid var(--border); }
+.advice-item:first-child { border-top: 0; padding-top: 0; }
+.advice-text { margin: 6px 0 4px; }
+.advice-why { margin: 0 0 4px; color: var(--muted); font-size: .88rem; }
+.advice-small { color: var(--muted); font-size: .82rem; }
+.advice-read { font-weight: 700; }
+.advice-sources { list-style: none; margin: 6px 0 0; padding: 0; }
+.advice-page .advice-sources { padding-left: 0; }
+.advice-source { padding: 6px 0 6px 10px; border-left: 2px solid var(--border); margin-bottom: 6px; }
+.advice-source a { color: var(--accent-dark); }
+
+/* Le niveau est écrit en toutes lettres ; fond et bordure ne font que le renforcer. */
+.advice-badge { display: inline-block; padding: 1px 9px; border: 1px solid var(--text); border-radius: 999px; font-size: .74rem; font-weight: 700; }
+.advice-fort { background: var(--text); color: var(--card); }
+.advice-modere { background: var(--border); }
+.advice-faible { background: var(--card); }
+.advice-experts { background: var(--card); border-style: dashed; }
+.advice-none { background: var(--card); border-style: dotted; border-color: var(--muted); color: var(--muted); }
+.advice-levels { list-style: none; padding: 0; }
+.advice-page .advice-levels { padding-left: 0; }
+.advice-levels li { margin: 6px 0; }
+.advice-back { font-size: .85rem; }

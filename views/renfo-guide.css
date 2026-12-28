@@ -1,0 +1,28 @@
+/* Schémas d'exercices, mode guidé et suivi des charges. */
+.rm-svg { display: block; width: 100%; max-width: 440px; height: auto; margin: 6px 0; }
+.rm-svg.rm-single { max-width: 200px; }
+.rm-svg line, .rm-svg polyline, .rm-svg circle { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.rm-svg .rm-body { stroke: var(--text); stroke-width: 2.6; }
+.rm-svg .rm-far { stroke: #9a9ba4; }
+.rm-svg .rm-head { fill: var(--text); stroke: none; }
+.rm-svg .rm-floor, .rm-svg .rm-arrow { stroke: #a8a9b2; stroke-width: 1.2; }
+.rm-svg .rm-gear, .rm-svg .rm-weight { stroke: var(--accent); stroke-width: 1.6; }
+.rm-svg .rm-hub { fill: var(--accent); stroke: none; }
+.rm-svg .rm-band { stroke: var(--renfo); stroke-width: 1.4; }
+.rm-svg .rm-box { fill: #d8d8de; stroke: none; }
+
+.rg-run { text-align: center; }
+.rg-run .rm-svg { margin-left: auto; margin-right: auto; }
+.rg-phase { font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--accent-dark); margin: 0; }
+.rg-phase.rest { color: var(--velo); }
+.rg-time { font-size: 4rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; margin: 6px 0; }
+.rg-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 10px 0; }
+.rg-actions button { min-height: 44px; min-width: 7.5em; }
+.rg-list { list-style: none; margin: 8px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 10px; }
+.rg-list li { min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+.ch-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.ch-form input[type="number"] { width: 6em; }
+.ch-table { width: 100%; font-variant-numeric: tabular-nums; }
+.ch-table th, .ch-table td { padding-right: 6px; }
+.ch-table button { padding: 4px 8px; }
+.ch-advice { border-left: 4px solid var(--renfo); }
