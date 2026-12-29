@@ -25,6 +25,8 @@ body {
   overflow-wrap: break-word;
 }
 
+/* La place de l'ascenseur est toujours réservée : l'en-tête ne bouge pas d'une page à l'autre. */
+html { scrollbar-gutter: stable; }
 header { background: var(--card); border-bottom: 1px solid var(--border); border-top: 3px solid var(--accent); }
 .header-inner { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
 header h1 { font-size: 1.25rem; margin: 0; padding: 12px 0 6px; }
@@ -253,8 +255,7 @@ header h1 .logo { vertical-align: middle; margin: -4px 10px 0 0; }
 .mine-banner a { display: block; margin-bottom: 8px; }
 
 @media (min-width: 1000px) {
-  body:has(.plan-layout) main, body:has(.plan-layout) .header-inner { max-width: 1760px; }
-  .plan-layout { grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: 16px; }
+  .plan-layout { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 16px; }
   .plan-hint { display: none; }
 }
 @media (max-width: 480px) {
