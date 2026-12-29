@@ -110,7 +110,7 @@
     if (tsb < -30) return 'tres-fatigue';
     if (tsb < -10) return 'productif';
     if (tsb <= 5) return 'neutre';
-    if (tsb <= 25) return 'frais';
+    if (tsb <= 20) return 'frais';
     return 'tres-frais';
   }
 
@@ -129,13 +129,78 @@
     var now = byDay.get(last);
     var before = byDay.get(last - 7);
     var rampe = before ? round1(now.ctl - before.ctl) : null;
-    var level = levelOf(now.tsb);
+    var level = levelOf(Math.round(now.tsb));
     var text = LEVELS[level][1];
     if (rampe > 8) {
       text += ' Ta condition (CTL) a gagné ' + String(rampe).replace('.', ',') +
         ' points en 7 jours : c\'est une montée rapide, pense à garder des jours faciles.';
     }
     return { level: level, title: LEVELS[level][0], text: text + NOTICE, tsb: round1(now.tsb), rampe: rampe };
+  }
+
+  /* ---------- Plages de valeurs : des repères, pas des mesures médicales ---------- */
+
+  // Zones de fraîcheur (TSB) de Joe Friel, reprises par intervals.icu. `from` / `to` : bandes du graphique.
+  var FORM_ZONES = [
+    { key: 'risque', label: 'Risque élevé', from: -Infinity, to: -30, range: 'sous −30' },
+    { key: 'optimal', label: 'Optimal', from: -30, to: -10, range: '−30 à −11' },
+    { key: 'gris', label: 'Zone grise', from: -10, to: 5, range: '−10 à 5' },
+    { key: 'frais', label: 'Frais', from: 5, to: 20, range: '6 à 20' },
+    { key: 'transition', label: 'Transition', from: 20, to: Infinity, range: 'plus de 20' }
+  ];
+
+  // Plages [limite supérieure exclue, clé, libellé, explication].
+  var BANDS = {
+    // Charge d'une séance : échelle de l'application jusqu'à 150, puis repères de récupération de Coggan.
+    charge: [[50, 'bas', 'Facile'], [80, 'ok', 'Modérée'], [150, 'haut', 'Dure', 'récupération en principe le lendemain'],
+      [300, 'tres', 'Très dure', 'fatigue possible le lendemain'], [Infinity, 'extreme', 'Extrême', 'fatigue possible plusieurs jours']],
+    // Effort relatif d'une séance : repères propres à l'application (100 ≈ une heure au seuil).
+    effort: [[50, 'bas', 'Facile'], [100, 'ok', 'Modéré'], [200, 'haut', 'Difficile'], [Infinity, 'tres', 'Très difficile']],
+    // Récent rapporté à l'habituel (ratio de Gabbett) : fatigue / forme, ou semaine / semaines précédentes.
+    ratio: [[0.8, 'bas', 'En dessous de ton habitude'], [1.3, 'ok', 'Dans ton habitude'],
+      [1.5, 'haut', 'Au-dessus de ton habitude'], [Infinity, 'tres', 'Bien au-dessus de ton habitude']]
+  };
+
+  function formZone(tsb) {
+    if (!isNumber(tsb)) return null;
+    var v = Math.round(tsb);
+    var i = v > 20 ? 4 : v > 5 ? 3 : v >= -10 ? 2 : v >= -30 ? 1 : 0;
+    return FORM_ZONES[i];
+  }
+
+  // kind : 'tsb', 'charge', 'effort', 'fatigue' (ref = CTL) ou 'semaine' (ref = semaine habituelle).
+  function rate(kind, value, ref) {
+    if (kind === 'tsb') return formZone(value);
+    if (!isNumber(value) || value < 0) return null;
+    var table = BANDS[kind], v = value;
+    if (kind === 'fatigue' || kind === 'semaine') {
+      if (!isNumber(ref) || ref < 10) return null;
+      table = BANDS.ratio;
+      v = value / ref;
+    } else {
+      v = Math.round(value);
+      if (!v) return null;
+    }
+    for (var i = 0; i < table.length; i++) {
+      if (v < table[i][0]) return { key: table[i][1], label: table[i][2], hint: table[i][3] || '' };
+    }
+    return null;
+  }
+
+  // 7 derniers jours d'un champ d'activité contre la moyenne des 3 périodes de 7 jours précédentes.
+  function habit(activities, field, today) {
+    var end = toDay(today);
+    if (end === null) return null;
+    var sums = [0, 0, 0, 0], seen = [0, 0, 0, 0];
+    eachActivity(activities, end - 27, end, function (a, day) {
+      var i = Math.floor((end - day) / 7);
+      if (positive(a[field])) { sums[i] += a[field]; seen[i]++; }
+    });
+    if (!(seen[0] + seen[1] + seen[2] + seen[3])) return null;
+    // Moins de 2 semaines remplies sur 3 : pas d'habitude à comparer.
+    var filled = [1, 2, 3].filter(function (i) { return seen[i]; }).length;
+    var usual = filled >= 2 ? (sums[1] + sums[2] + sums[3]) / 3 : null;
+    return { value: sums[0], usual: usual, rating: usual === null ? null : rate('semaine', sums[0], usual) };
   }
 
   // Semaine type d'exemple, du lundi au dimanche : [sport, minutes]. Lundi = repos.
@@ -185,6 +250,7 @@
           activity.npWatts = activity.watts + 15;
         }
         if (sport === 'trail') activity.movingSecs = minutes * 60;
+        if (sport !== 'autre') activity.effort = Math.round(load * (0.8 + Math.abs(day % 5) / 10));
         result.activities.list.push(activity);
       });
       loads.push({ date: toIso(day), load: total });
@@ -213,6 +279,10 @@
     weeklyLoad: weeklyLoad,
     sportSplit: sportSplit,
     freshness: freshness,
+    FORM_ZONES: FORM_ZONES,
+    formZone: formZone,
+    rate: rate,
+    habit: habit,
     sample: sample
   };
   root.Analysis = Analysis;

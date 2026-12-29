@@ -915,7 +915,9 @@
       .filter(Boolean).join(' · ')));
     var load = loadOf(session);
     if (load) {
-      node.appendChild(el('div', 'meta', 'Charge ≈ ' + Math.round(load.score) + ' (' + load.label + ', estimation)'));
+      var line = el('div', 'meta', 'Charge ≈ ' + Math.round(load.score) + ' (estimation)');
+      if (root.Charts) root.Charts.mark(line, 'charge', load.score);
+      node.appendChild(line);
     }
     var logged = logLine(ctx, session.doneKey);
     if (logged) node.appendChild(logged);
@@ -1099,8 +1101,10 @@
     var items = el('ul');
     list.forEach(function (a) {
       var sport = sportOf(a);
-      items.appendChild(el('li', '', [sport === 'renfo' ? 'Renfo' : SPORTS[sport] || 'Autre sport', fmt(a.minutes),
-        a.load > 0 ? 'charge ' + Math.round(a.load) : ''].filter(Boolean).join(' · ')));
+      var line = el('li', '', [sport === 'renfo' ? 'Renfo' : SPORTS[sport] || 'Autre sport', fmt(a.minutes),
+        a.load > 0 ? 'charge ' + Math.round(a.load) : ''].filter(Boolean).join(' · '));
+      if (root.Charts) root.Charts.mark(line, 'charge', a.load);
+      items.appendChild(line);
     });
     box.appendChild(items);
     return box;
@@ -1128,7 +1132,11 @@
     }, 0);
     head.appendChild(el('span', 'day-titles', names.join(' + ') || (day.isRest ? 'Repos' : 'Rien de prévu')));
     var facts = [minutes ? fmt(minutes) : '', score ? 'charge ≈ ' + Math.round(score) : ''].filter(Boolean).join(' · ');
-    if (facts) head.appendChild(el('span', 'meta', facts));
+    if (facts) {
+      var summary = el('span', 'meta', facts);
+      if (score && root.Charts) root.Charts.mark(summary, 'charge', score);
+      head.appendChild(summary);
+    }
     if (keys.length && keys.every(function (k) { return isComplete(ctx, k); })) {
       head.appendChild(el('span', 'badge done-badge', '✓ fait'));
     }

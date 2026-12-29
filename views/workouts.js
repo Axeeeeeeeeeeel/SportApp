@@ -514,7 +514,9 @@
     if (w.key) head.appendChild(el('span', 'badge key', 'Séance clé'));
     head.appendChild(el('span', 'meta', (hasDistance(w) ? '≈ ' : '') + App.formatMinutes(Workouts.duration(w))));
     card.appendChild(head);
-    card.appendChild(el('p', 'meta', loadText(w)));
+    var line = el('p', 'meta', loadText(w));
+    if (window.Charts) window.Charts.mark(line, 'charge', Workouts.load(w.steps, w.sport).score);
+    card.appendChild(line);
     if (w.objective) card.appendChild(el('p', 'tr-lines', 'Objectif : ' + w.objective));
     card.appendChild(el('p', 'tr-lines', Workouts.describe(w)));
     if (hasDistance(w) && paceNote()) card.appendChild(el('p', 'meta', 'Durée estimée' + paceNote() + '.'));

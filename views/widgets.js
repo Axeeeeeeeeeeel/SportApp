@@ -4,7 +4,6 @@
 
   var VIEW = 'suivi-perso';
   var SVG_NS = 'http://www.w3.org/2000/svg';
-  var W = 340, H = 170, LEFT = 40, RIGHT = 8, TOP = 8, BOTTOM = 22;
   var SPORTS = [['velo', 'Vélo'], ['trail', 'Trail'], ['autre', 'Autres']];
 
   // En mémoire seulement : rien d'intervals.icu n'est écrit dans le stockage.
@@ -143,7 +142,9 @@
     return out;
   }
 
-  /* ---------- Graphiques ---------- */
+  /* ---------- Graphiques : axes, valeurs, lecture au survol et au toucher ---------- */
+
+  var LEFT = 46, RIGHT = 10, TOP = 8, BOTTOM = 20, GAP = 16;
 
   function svg(tag, attrs, text) {
     var node = root.document.createElementNS(SVG_NS, tag);
@@ -152,139 +153,296 @@
     return node;
   }
 
-  function axisText(metric, v) {
-    if (metric === 'temps') return Math.round(v / 6) / 10 + ' h';
-    if (metric === 'prevu') return Math.round(v / 6) / 10 + ' h';
-    if (metric === 'sommeil') return Math.round(v * 10) / 10 + ' h';
-    if (metric === 'allure') return lib().format(metric, v).replace(' /km', '');
-    return String(Math.round(v * 10) / 10);
+  // Pastille colorée, toujours accompagnée de son libellé.
+  function chip(rating) {
+    return el('span', 'zone z-' + rating.key, rating.label);
   }
 
-  function frame(metric, description, min, max) {
-    if (max <= min) max = min + 1;
-    var graph = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'chart', role: 'img', 'aria-label': description });
-    var y = function (v) { return TOP + (H - TOP - BOTTOM) * (max - v) / (max - min); };
-    var ticks = min < 0 && max > 0 ? [min, 0, max] : [min, (min + max) / 2, max];
-    ticks.forEach(function (v) {
-      graph.appendChild(svg('line', { x1: LEFT, x2: W - RIGHT, y1: y(v), y2: y(v), 'class': v === 0 ? 'axis-zero' : 'gridline' }));
-      graph.appendChild(svg('text', { x: LEFT - 4, y: y(v) + 3, 'text-anchor': 'end' }, axisText(metric, v)));
-    });
-    return { node: graph, y: y };
+  function niceStep(raw) {
+    var p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+    var f = raw / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
   }
 
-  function xText(graph, x, text, anchor) {
-    graph.appendChild(svg('text', { x: x, y: H - 6, 'text-anchor': anchor || 'middle' }, text));
+  function isValue(v) { return typeof v === 'number' && isFinite(v); }
+
+  // Bornes et graduations d'un panneau.
+  function scale(panel, n) {
+    var values = [], i;
+    var bars = panel.series.some(function (s) { return s.type === 'bar'; });
+    panel.series.forEach(function (s) { s.values.forEach(function (v) { if (isValue(v)) values.push(v); }); });
+    if (panel.stacked) {
+      for (i = 0; i < n; i++) values.push(panel.series.reduce(function (t, s) { return t + (s.values[i] || 0); }, 0));
+    }
+    if (!values.length) values = [0];
+    var min = Math.min.apply(null, values), max = Math.max.apply(null, values);
+    if (bars || panel.zero) { min = Math.min(min, 0); max = Math.max(max, 0); }
+    // Le bandeau montre toujours un bout de chaque zone voisine.
+    if (panel.zones) { min = Math.min(min, -35); max = Math.max(max, 25); }
+    if (max <= min) { max += 1; min -= bars ? 0 : 1; }
+    var unit = panel.unit || 1;
+    var step = niceStep((max - min) / 4 / unit) * unit;
+    min = Math.floor(min / step) * step;
+    max = Math.ceil(max / step) * step;
+    var ticks = [];
+    for (i = 0; min + i * step <= max + step / 2; i++) ticks.push(min + i * step);
+    return { min: min, max: max, ticks: ticks };
   }
 
-  function dot(graph, x, y, cls, label) {
-    var c = svg('circle', { cx: x, cy: y, r: 2.5, 'class': 'dot ' + cls });
-    c.appendChild(svg('title', {}, label));
-    graph.appendChild(c);
+  // o : { label, heads: [texte par point], ticks: [[index, texte]], x: [0 à 1] facultatif,
+  //       panels: [{ h, fmt, axis, zero, zones, stacked, rate, series: [{ name, cls, type, values }] }] }
+  function draw(o) {
+    var box = el('div', 'xbox');
+    var holder = el('div', 'xholder');
+    var readout = el('p', 'xread');
+    readout.setAttribute('aria-live', 'polite');
+    box.appendChild(holder);
+    box.appendChild(readout);
+
+    var n = o.heads.length;
+    var hasBars = o.panels.some(function (p) { return p.series.some(function (s) { return s.type === 'bar'; }); });
+    var at = o.x || o.heads.map(function (h, i) { return hasBars || n === 1 ? (i + 0.5) / n : i / (n - 1); });
+    var width = 0, cursor = null, selected = -1;
+
+    function show(i) {
+      selected = i;
+      readout.textContent = '';
+      readout.appendChild(el('strong', '', o.heads[i]));
+      o.panels.forEach(function (panel) {
+        panel.series.forEach(function (s) {
+          var v = s.values[i];
+          if (!isValue(v) || (panel.stacked && !v)) return;
+          var item = el('span', 'xitem');
+          item.appendChild(el('span', 'wg-key ' + s.cls));
+          item.appendChild(el('span', '', s.name + ' ' + panel.fmt(v)));
+          var rating = panel.rate && panel.rate(v, i);
+          if (rating) item.appendChild(chip(rating));
+          readout.appendChild(item);
+        });
+      });
+      if (cursor) {
+        var x = LEFT + (width - LEFT - RIGHT) * at[i];
+        cursor.setAttribute('x1', x);
+        cursor.setAttribute('x2', x);
+      }
+    }
+
+    function paint(w) {
+      width = w;
+      var inner = w - LEFT - RIGHT;
+      var height = TOP + BOTTOM + o.panels.reduce(function (t, p) { return t + p.h; }, 0) + GAP * (o.panels.length - 1);
+      var graph = svg('svg', { viewBox: '0 0 ' + w + ' ' + height, width: w, height: height, 'class': 'chart xchart',
+        role: 'img', 'aria-label': o.label, tabindex: '0', id: o.id });
+      var px = function (i) { return LEFT + inner * at[i]; };
+      var top = TOP;
+      o.panels.forEach(function (panel) {
+        var sc = scale(panel, n);
+        var base = top;
+        var y = function (v) { return base + panel.h * (sc.max - v) / (sc.max - sc.min); };
+        if (panel.zones) {
+          root.Analysis.FORM_ZONES.forEach(function (z) {
+            var high = Math.min(z.to, sc.max), low = Math.max(z.from, sc.min);
+            if (high <= low) return;
+            var band = svg('rect', { x: LEFT, y: y(high), width: inner, height: y(low) - y(high), 'class': 'band z-' + z.key });
+            band.appendChild(svg('title', {}, z.label + ' : ' + z.range));
+            graph.appendChild(band);
+            if (y(low) - y(high) >= 12) {
+              // La zone grise contient la ligne zéro : son libellé se place en bas.
+              graph.appendChild(svg('text', { x: LEFT + 4, y: z.key === 'gris' ? y(low) - 3 : y(high) + 11, 'class': 'band-label' }, z.label));
+            }
+          });
+        }
+        sc.ticks.forEach(function (v) {
+          graph.appendChild(svg('line', { x1: LEFT, x2: w - RIGHT, y1: y(v), y2: y(v), 'class': v === 0 ? 'axis-zero' : 'gridline' }));
+          graph.appendChild(svg('text', { x: LEFT - 4, y: y(v) + 3, 'text-anchor': 'end' }, (panel.axis || panel.fmt)(v)));
+        });
+        var step = inner / n;
+        var barWidth = Math.max(step - (step > 8 ? 3 : 0.5), 1);
+        var stack = [];
+        panel.series.forEach(function (s) {
+          var coords = [];
+          function flush() {
+            if (coords.length > 1) graph.appendChild(svg('polyline', { points: coords.join(' '), 'class': 'line ' + s.cls }));
+            coords = [];
+          }
+          s.values.forEach(function (v, i) {
+            if (!isValue(v)) return;
+            if (s.type === 'bar') {
+              var from = panel.stacked ? stack[i] || 0 : 0;
+              stack[i] = from + v;
+              if (!v) return;
+              graph.appendChild(svg('rect', { x: px(i) - barWidth / 2, y: y(from + v), width: barWidth,
+                height: Math.max(y(from) - y(from + v), 0), 'class': 'bar ' + s.cls }));
+            } else {
+              coords.push(px(i).toFixed(1) + ',' + y(v).toFixed(1));
+              if (n <= 31) graph.appendChild(svg('circle', { cx: px(i), cy: y(v), r: 2.5, 'class': 'dot ' + s.cls }));
+            }
+          });
+          flush();
+        });
+        top += panel.h + GAP;
+      });
+      // Une étiquette tous les 60 px au plus.
+      var last = -Infinity;
+      (o.ticks || o.heads.map(function (h, i) { return [i, h]; })).forEach(function (t) {
+        var x = px(t[0]);
+        if (x - last < 60) return;
+        last = x;
+        var anchor = x < LEFT + 20 ? 'start' : x > w - RIGHT - 20 ? 'end' : 'middle';
+        graph.appendChild(svg('text', { x: x, y: height - 5, 'text-anchor': anchor }, t[1]));
+      });
+      cursor = svg('line', { y1: TOP, y2: height - BOTTOM, 'class': 'xcursor' });
+      graph.appendChild(cursor);
+
+      function point(event) {
+        var rect = graph.getBoundingClientRect();
+        if (!rect.width) return;
+        var ratio = ((event.clientX - rect.left) * w / rect.width - LEFT) / inner;
+        var best = 0;
+        at.forEach(function (a, i) { if (Math.abs(a - ratio) < Math.abs(at[best] - ratio)) best = i; });
+        show(best);
+      }
+      graph.addEventListener('pointermove', point);
+      graph.addEventListener('pointerdown', point);
+      graph.addEventListener('keydown', function (e) {
+        var step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        show(Math.min(Math.max(selected + step, 0), n - 1));
+      });
+      holder.textContent = '';
+      holder.appendChild(graph);
+      if (selected >= 0) show(selected);
+    }
+
+    // Dernier point qui porte une valeur.
+    var start = n - 1;
+    while (start > 0 && !o.panels.some(function (p) { return p.series.some(function (s) { return isValue(s.values[start]); }); })) start--;
+    selected = start;
+    paint(340);
+    // Redessine à la largeur réelle : le texte des axes garde la même taille sur tous les écrans.
+    if (root.ResizeObserver) {
+      new root.ResizeObserver(function () {
+        var w = Math.round(holder.clientWidth);
+        if (w > 100 && w !== width) paint(w);
+      }).observe(holder);
+    }
+    return box;
   }
+
+  /* ---------- Contenu d'un widget ---------- */
 
   var LINE_NAMES = { ctl: 'Forme (CTL)', atl: 'Fatigue (ATL)' };
+  var MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
-  function lineChart(w, result) {
-    var values = [];
-    var series = result.series.map(function (s) {
-      var points = s.points.filter(function (p) { return p.value !== null; });
-      points.forEach(function (p) { values.push(p.value); });
-      return { id: s.id, points: points };
-    });
-    if (!values.length) return null;
-    var low = Math.min.apply(null, values), high = Math.max.apply(null, values);
-    // Les cumuls partent de zéro ; les autres mesures zooment sur leur plage.
-    var metric = lib().metric(w.metric);
-    if (metric.agg === 'sum' || metric.lines || w.metric === 'tsb' || w.metric === 'ctl' || w.metric === 'atl') {
-      low = Math.min(low, 0);
-      high = Math.max(high, 0);
-    } else {
-      var pad = (high - low) * 0.1 || 1;
-      low -= pad;
-      high += pad;
-    }
-    var f = frame(w.metric, lib().title(w), low, high);
-    var first = null, last = null;
-    series.forEach(function (s) {
-      s.points.forEach(function (p) {
-        if (first === null || p.date < first) first = p.date;
-        if (last === null || p.date > last) last = p.date;
-      });
-    });
-    var spread = Date.parse(last) - Date.parse(first);
-    var x = function (date) {
-      return LEFT + (W - LEFT - RIGHT) * (spread ? (Date.parse(date) - Date.parse(first)) / spread : 0.5);
-    };
-    series.forEach(function (s) {
-      var coords = s.points.map(function (p) { return x(p.date).toFixed(1) + ',' + f.y(p.value).toFixed(1); });
-      var cls = s.id === 'atl' ? 'atl' : s.id === 'ctl' ? 'ctl' : 'tsb';
-      f.node.appendChild(svg('polyline', { points: coords.join(' '), 'class': 'line ' + cls }));
-      if (s.points.length <= 31) {
-        s.points.forEach(function (p) {
-          dot(f.node, x(p.date), f.y(p.value), cls,
-            (LINE_NAMES[s.id] ? LINE_NAMES[s.id] + ', ' : '') + shortDate(p.date) + ' : ' + lib().format(s.id, p.value));
-        });
-      }
-    });
-    xText(f.node, LEFT, shortDate(first), 'start');
-    if (last !== first) xText(f.node, W - RIGHT, shortDate(last), 'end');
-    return f.node;
+  function monthText(iso) { return MONTHS[Number(iso.slice(5, 7)) - 1] + ' ' + iso.slice(2, 4); }
+
+  function headOf(date, group) {
+    if (group === 'mois') return monthText(date);
+    return (group === 'semaine' ? 'Semaine du ' : '') + shortDate(date);
   }
 
-  function barChart(w, result) {
-    var points = result.series[0].points;
-    var max = points.reduce(function (m, p) { return Math.max(m, p.value || 0, p.planned || 0); }, 0);
-    var f = frame(w.metric, lib().title(w), 0, max);
-    var step = (W - LEFT - RIGHT) / points.length;
-    var width = Math.max(step - (step > 8 ? 3 : 1), 1);
-    var every = Math.ceil(points.length / 5);
-    points.forEach(function (p, i) {
-      var x = LEFT + i * step + (step - width) / 2;
-      var label = (result.weekly ? 'Semaine du ' : '') + shortDate(p.date) + ' : ';
-      function rect(from, value, cls, text) {
-        var y = f.y(from + value);
-        var bar = svg('rect', { x: x, y: y, width: width, height: Math.max(f.y(from) - y, 0), 'class': cls });
-        bar.appendChild(svg('title', {}, text));
-        f.node.appendChild(bar);
-      }
-      if (p.planned !== undefined) {
-        var text = label + 'prévu ' + root.App.formatMinutes(p.planned) + ', réalisé ' + root.App.formatMinutes(p.value);
-        rect(0, p.planned, 'bar planned', text);
-        rect(0, p.value, 'bar done', text);
-      } else if (result.stacked) {
-        var base = 0;
-        SPORTS.forEach(function (s) {
-          var v = p.split[s[0]];
-          if (!v) return;
-          rect(base, v, 'bar seg-' + s[0], label + s[1] + ' ' + lib().format(w.metric, v));
-          base += v;
-        });
-      } else if (p.value) {
-        rect(0, p.value, 'bar done', label + lib().format(w.metric, p.value));
-      }
-      if ((points.length - 1 - i) % every === 0) xText(f.node, LEFT + i * step + step / 2, shortDate(p.date));
-    });
-    return f.node;
+  function axisText(metric) {
+    return function (v) {
+      if (metric === 'temps' || metric === 'prevu') return String(Math.round(v / 6) / 10).replace('.', ',') + ' h';
+      if (metric === 'sommeil') return String(Math.round(v * 10) / 10).replace('.', ',') + ' h';
+      if (metric === 'allure') return lib().format(metric, v).replace(' /km', '');
+      return String(Math.round(v * 10) / 10).replace('.', ',');
+    };
+  }
+
+  // Couleur d'une valeur de la mesure, quand elle a des plages : par point et par jour seulement.
+  function rater(metric, group) {
+    var A = root.Analysis;
+    if (metric === 'tsb') return function (v) { return A.rate('tsb', v); };
+    if ((metric === 'charge' || metric === 'effort') && group === 'jour') return function (v) { return A.rate(metric, v); };
+    return null;
+  }
+
+  function fmtOf(metric) { return function (v) { return lib().format(metric, v); }; }
+
+  function datesOf(series) {
+    var seen = {};
+    series.forEach(function (s) { s.points.forEach(function (p) { seen[p.date] = true; }); });
+    return Object.keys(seen).sort();
+  }
+
+  function valuesOn(points, dates, key) {
+    var by = {};
+    points.forEach(function (p) { by[p.date] = p[key || 'value']; });
+    return dates.map(function (d) { return by[d] === undefined ? null : by[d]; });
+  }
+
+  function chartSpec(w, result) {
+    var metric = lib().metric(w.metric);
+    var id = 'wg-graph-' + w.id;
+    if (metric.source === 'curve') {
+      var pts = result.series[0].points;
+      var first = pts[0].secs, span = Math.log(pts[pts.length - 1].secs / first) || 1;
+      var ticks = [];
+      [5, 60, 300, 1200, 3600].forEach(function (s) {
+        pts.some(function (p, i) { if (p.secs >= s && p.secs <= s * 1.1) { ticks.push([i, seconds(s)]); return true; } return false; });
+      });
+      return { id: id, label: lib().title(w), heads: pts.map(function (p) { return seconds(p.secs); }), ticks: ticks,
+        x: pts.map(function (p) { return Math.log(p.secs / first) / span; }),
+        panels: [{ h: 160, zero: true, fmt: fmtOf(w.metric), axis: axisText(w.metric),
+          series: [{ name: 'Puissance', cls: 'power', type: 'line', values: pts.map(function (p) { return p.watts; }) }] }] };
+    }
+    var dates = datesOf(result.series);
+    var heads = dates.map(function (d) { return headOf(d, result.group); });
+    var short = dates.map(function (d, i) { return [i, result.group === 'mois' ? monthText(d) : shortDate(d)]; });
+    var type = w.kind === 'barres' ? 'bar' : 'line';
+    var spec = { id: id, label: lib().title(w), heads: heads, ticks: short, panels: [] };
+    var panel = { h: 150, unit: w.metric === 'temps' || metric.source === 'plan' ? 60 : 1, fmt: fmtOf(w.metric), axis: axisText(w.metric), rate: rater(w.metric, result.group), series: [] };
+
+    if (metric.lines) {
+      panel.fmt = fmtOf('ctl');
+      panel.zero = false;
+      panel.series = result.series.map(function (s) {
+        return { name: LINE_NAMES[s.id], cls: s.id, type: 'line', values: valuesOn(s.points, dates) };
+      });
+      var tsb = dates.map(function (d, i) {
+        var c = panel.series[0].values[i], a = panel.series[1].values[i];
+        return c === null || a === null ? null : c - a;
+      });
+      spec.panels = [panel, formPanel(tsb)];
+      return spec;
+    }
+    if (w.metric === 'tsb') {
+      spec.panels = [formPanel(valuesOn(result.series[0].points, dates), type)];
+      return spec;
+    }
+    if (metric.source === 'plan') {
+      panel.series = [
+        { name: 'Prévu', cls: 'planned', type: type, values: valuesOn(result.series[0].points, dates, 'planned') },
+        { name: 'Réalisé', cls: 'done', type: type, values: valuesOn(result.series[0].points, dates) }
+      ];
+    } else if (result.stacked && type === 'bar') {
+      panel.stacked = true;
+      panel.rate = null;
+      panel.series = SPORTS.map(function (s) {
+        return { name: s[1], cls: 'seg-' + s[0], type: 'bar',
+          values: result.series[0].points.map(function (p) { return p.split[s[0]]; }) };
+      });
+    } else {
+      var cls = w.metric === 'ctl' || w.metric === 'atl' ? w.metric : type === 'bar' ? 'done' : 'power';
+      panel.zero = metric.agg === 'sum';
+      panel.series = [{ name: metric.label, cls: cls, type: type, values: valuesOn(result.series[0].points, dates) }];
+    }
+    spec.panels = [panel];
+    return spec;
+  }
+
+  // Bandeau de fraîcheur, avec ses zones colorées.
+  function formPanel(values, type) {
+    return { h: 130, zones: true, zero: true, fmt: fmtOf('tsb'), axis: axisText('tsb'), rate: rater('tsb'),
+      series: [{ name: 'Fraîcheur (TSB)', cls: 'tsb', type: type || 'line', values: values }] };
   }
 
   function seconds(s) {
     if (s < 60) return s + ' s';
     if (s < 3600) return Math.round(s / 60) + ' min';
     return root.App.formatMinutes(s / 60);
-  }
-
-  function curveChart(w, result) {
-    var points = result.series[0].points;
-    var first = points[0].secs, last = points[points.length - 1].secs;
-    var top = Math.max.apply(null, points.map(function (p) { return p.watts; }));
-    var f = frame(w.metric, lib().title(w), 0, Math.ceil(top / 100) * 100);
-    var x = function (s) { return LEFT + (W - LEFT - RIGHT) * Math.log(s / first) / Math.log(last / first || 2); };
-    var coords = points.map(function (p) { return x(p.secs).toFixed(1) + ',' + f.y(p.watts).toFixed(1); });
-    f.node.appendChild(svg('polyline', { points: coords.join(' '), 'class': 'line power' }));
-    [5, 60, 300, 1200, 3600].forEach(function (s) {
-      if (s >= first && s <= last) xText(f.node, x(s), seconds(s));
-    });
-    return f.node;
   }
 
   function legend(items) {
@@ -298,45 +456,225 @@
     return row;
   }
 
-  /* ---------- Contenu d'un widget ---------- */
+  function note(card, text) { card.appendChild(el('p', 'meta', text)); }
+
+  // « 7 derniers jours : 240 [Dans ton habitude] (habitude 220) ».
+  function habitLine(card, w, habit) {
+    var p = el('p', 'meta', '7 derniers jours : ' + lib().format(w.metric, habit.value) + ' ');
+    if (habit.rating) {
+      p.appendChild(chip(habit.rating));
+      p.appendChild(el('span', '', ' habitude : ' + lib().format(w.metric, habit.usual) + ' (moyenne des 3 semaines d’avant)'));
+    }
+    card.appendChild(p);
+  }
+
+  function bigValue(card, w, value, rating) {
+    var p = el('p', 'stat-value wg-value');
+    p.appendChild(el('span', rating ? 'zone-text z-' + rating.key : '', lib().format(w.metric, value)));
+    if (rating) p.appendChild(chip(rating));
+    card.appendChild(p);
+  }
+
+  function about(w, result) {
+    var metric = lib().metric(w.metric);
+    return metric.agg === 'sum' ? 'Total sur ' + lib().periodLabel(w.days)
+      : metric.agg === 'avg' ? 'Moyenne sur ' + lib().periodLabel(w.days)
+        : 'Dernière valeur' + (result.date ? ' (' + shortDate(result.date) + ')' : '');
+  }
+
+  function deltaLine(card, w, result) {
+    var delta = lib().formatDelta(w.metric, result.delta);
+    if (delta) note(card, 'Par rapport à la période précédente : ' + delta + '.');
+  }
 
   function figure(card, w, result) {
     var metric = lib().metric(w.metric);
-    card.appendChild(el('p', 'stat-value wg-value', lib().format(w.metric, result.value)));
+    bigValue(card, w, result.value, result.rating);
     if (metric.source === 'plan') {
       var fmt = root.App.formatMinutes;
-      card.appendChild(el('p', 'meta', result.weeks
+      note(card, result.weeks
         ? fmt(result.done) + ' réalisé pour ' + fmt(result.planned) + ' prévu, sur ' + result.weeks + ' semaine(s) finie(s).'
-        : 'Aucune semaine finie avec un prévu sur cette période.'));
-      card.appendChild(el('p', 'meta', 'Cette semaine : ' + fmt(result.current.value) + ' sur ' + fmt(result.current.planned) + '.'));
+        : 'Aucune semaine finie avec un prévu sur cette période.');
+      note(card, 'Cette semaine : ' + fmt(result.current.value) + ' sur ' + fmt(result.current.planned) + '.');
       return;
     }
-    var about = metric.agg === 'sum' ? 'Total sur ' + lib().periodLabel(w.days)
-      : metric.agg === 'avg' ? 'Moyenne sur ' + lib().periodLabel(w.days)
-        : 'Dernière valeur' + (result.date ? ' (' + shortDate(result.date) + ')' : '');
-    card.appendChild(el('p', 'meta', about + '.'));
-    var delta = lib().formatDelta(w.metric, result.delta);
-    if (delta) card.appendChild(el('p', 'meta', 'Par rapport à la période précédente : ' + delta + '.'));
+    note(card, about(w, result) + '.');
+    if (result.habit && (w.metric === 'charge' || w.metric === 'effort')) habitLine(card, w, result.habit);
+    deltaLine(card, w, result);
   }
 
-  function chart(card, w, result) {
-    var metric = lib().metric(w.metric);
-    var node = metric.source === 'curve' ? curveChart(w, result)
-      : w.kind === 'barres' ? barChart(w, result) : lineChart(w, result);
-    if (!node) {
-      card.appendChild(el('p', 'meta', 'Pas de données sur cette période.'));
-      return;
-    }
-    card.appendChild(node);
-    if (metric.lines) card.appendChild(legend([['ctl', 'Forme (CTL)'], ['atl', 'Fatigue (ATL)']]));
-    else if (metric.source === 'plan') card.appendChild(legend([['planned', 'Prévu'], ['done', 'Réalisé']]));
-    else if (result.stacked) card.appendChild(legend(SPORTS.map(function (s) { return ['seg-' + s[0], s[1]]; })));
+  // Barre à zones colorées avec un repère sur la valeur.
+  function meter(card, segments, min, max, value) {
+    var bar = el('div', 'gauge');
+    bar.setAttribute('aria-hidden', 'true');
+    segments.forEach(function (s) {
+      var part = el('span', 'gauge-part z-' + s[1]);
+      part.style.flexGrow = String(s[0]);
+      bar.appendChild(part);
+    });
+    var mark = el('span', 'gauge-mark');
+    mark.style.left = Math.min(Math.max((value - min) / (max - min), 0), 1) * 100 + '%';
+    bar.appendChild(mark);
+    card.appendChild(bar);
+  }
 
-    var notes = [];
-    if (metric.source === 'activities' && result.weekly) notes.push('Un point par semaine ; la semaine en cours est incomplète.');
-    else if (metric.source === 'plan') notes.push('Par semaine ; la semaine en cours est incomplète.');
-    else if (w.kind === 'barres' && result.from) notes.push(w.days > 14 ? 'Moyenne par semaine.' : 'Valeur de chaque jour.');
-    if (notes.length) card.appendChild(el('p', 'meta', notes.join(' ')));
+  var RATIO = [[0.8, 'bas'], [0.5, 'ok'], [0.2, 'haut'], [0.5, 'tres']];
+
+  function gauge(card, w, result) {
+    var metric = lib().metric(w.metric);
+    if (w.metric === 'tsb') {
+      bigValue(card, w, result.value, result.rating);
+      meter(card, [[15, 'risque'], [20, 'optimal'], [15, 'gris'], [15, 'frais'], [15, 'transition']], -45, 35, result.value);
+      note(card, about(w, result) + '. Zones : risque sous −30, optimal jusqu’à −11, gris de −10 à 5, frais de 6 à 20, transition au-delà.');
+    } else if (w.metric === 'atl') {
+      bigValue(card, w, result.value, result.rating);
+      if (!result.rating) return note(card, 'Forme (CTL) trop faible ou absente : pas de repère de fatigue.');
+      meter(card, RATIO, 0, 2, result.value / result.ref);
+      note(card, 'Fatigue / forme : ' + String(Math.round(result.value / result.ref * 100) / 100).replace('.', ',') +
+        '. Habituel entre 0,8 et 1,3.');
+    } else if (metric.source === 'plan') {
+      bigValue(card, w, result.value);
+      if (result.value !== null) meter(card, [[1, 'ok']], 0, 150, result.value);
+      note(card, result.weeks ? 'Part du prévu réalisée (échelle de 0 à 150 %).' : 'Aucune semaine finie avec un prévu sur cette période.');
+    } else {
+      var h = result.habit;
+      bigValue(card, w, h.value, h.rating);
+      note(card, 'Total des 7 derniers jours.');
+      if (!h.rating) return note(card, 'Pas encore assez de semaines pour comparer à ton habitude.');
+      meter(card, RATIO, 0, 2, h.value / h.usual);
+      note(card, 'Habitude : ' + lib().format(w.metric, h.usual) + ' par semaine (moyenne des 3 semaines d’avant).');
+    }
+  }
+
+  function compare(card, w, result) {
+    var rows = [['Ces ' + lib().periodLabel(w.days), result.value, 'now'], ['La période d’avant', result.previous, 'before']];
+    var top = Math.max(Math.abs(rows[0][1] || 0), Math.abs(rows[1][1] || 0)) || 1;
+    rows.forEach(function (r) {
+      var box = el('div', 'cmp');
+      box.appendChild(el('span', 'meta', r[0]));
+      box.appendChild(el('strong', '', lib().format(w.metric, r[1])));
+      var track = el('div', 'cmp-track');
+      var bar = el('span', 'cmp-bar ' + r[2]);
+      bar.style.width = Math.abs(r[1] || 0) / top * 100 + '%';
+      track.appendChild(bar);
+      box.appendChild(track);
+      card.appendChild(box);
+    });
+    var delta = lib().formatDelta(w.metric, result.delta);
+    var pct = result.delta !== null && result.previous > 0 && w.metric !== 'tsb'
+      ? Math.round(result.delta / result.previous * 100) : null;
+    note(card, delta ? 'Écart : ' + delta + (pct ? ' (' + (pct > 0 ? '+' : '−') + Math.abs(pct) + ' %)' : '') + '.'
+      : 'Pas de période précédente à comparer.');
+    if (result.rating) card.appendChild(chip(result.rating));
+  }
+
+  function table(card, w, result) {
+    var metric = lib().metric(w.metric);
+    var heads, rows = [];
+    if (metric.source === 'curve') {
+      heads = ['Durée', 'Puissance'];
+      var pts = result.series[0].points;
+      [1, 5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200].forEach(function (s) {
+        var p = pts.filter(function (x) { return x.secs >= s; })[0];
+        if (p && p.secs <= s * 1.1) rows.push([seconds(s), [lib().format(w.metric, p.watts)]]);
+      });
+    } else {
+      var dates = datesOf(result.series);
+      var columns;
+      if (metric.lines) {
+        var ctl = valuesOn(result.series[0].points, dates), atl = valuesOn(result.series[1].points, dates);
+        heads = ['Date', 'Forme', 'Fatigue', 'Fraîcheur'];
+        columns = [[ctl, 'ctl'], [atl, 'atl'], [ctl.map(function (c, i) { return c === null || atl[i] === null ? null : c - atl[i]; }), 'tsb']];
+      } else if (metric.source === 'plan') {
+        heads = ['Semaine', 'Prévu', 'Réalisé'];
+        columns = [[valuesOn(result.series[0].points, dates, 'planned'), 'temps'], [valuesOn(result.series[0].points, dates), 'temps']];
+      } else if (result.stacked) {
+        heads = ['Date'].concat(SPORTS.map(function (s) { return s[1]; }));
+        columns = SPORTS.map(function (s) {
+          return [result.series[0].points.map(function (p) { return p.split[s[0]]; }), w.metric];
+        });
+      } else {
+        heads = ['Date', metric.label];
+        columns = [[valuesOn(result.series[0].points, dates), w.metric]];
+      }
+      for (var i = dates.length - 1; i >= 0; i--) {
+        rows.push([headOf(dates[i], result.group).replace('Semaine du ', 'Sem. '), columns.map(function (c) {
+          var rate = !result.stacked && rater(c[1], result.group);
+          var v = c[0][i];
+          return [lib().format(c[1], v), rate && v !== null ? rate(v) : null];
+        })]);
+      }
+    }
+    var scroll = el('div', 'wg-scroll');
+    var t = el('table', 'wg-table');
+    var head = el('tr');
+    heads.forEach(function (h) {
+      var th = el('th', '', h);
+      th.setAttribute('scope', 'col');
+      head.appendChild(th);
+    });
+    t.appendChild(head);
+    rows.forEach(function (r) {
+      var tr = el('tr');
+      tr.appendChild(el('td', '', r[0]));
+      r[1].forEach(function (cell) {
+        var td = el('td');
+        var text = Array.isArray(cell) ? cell[0] : cell;
+        var rating = Array.isArray(cell) ? cell[1] : null;
+        td.appendChild(el('span', rating ? 'zone-text z-' + rating.key : '', text));
+        if (rating) td.appendChild(chip(rating));
+        tr.appendChild(td);
+      });
+      t.appendChild(tr);
+    });
+    scroll.appendChild(t);
+    card.appendChild(scroll);
+  }
+
+  function split(card, w, result) {
+    var parts = result.parts.filter(function (p) { return p.value > 0; });
+    var total = parts.reduce(function (t, p) { return t + p.value; }, 0);
+    var bar = el('div', 'gauge');
+    bar.setAttribute('aria-hidden', 'true');
+    parts.forEach(function (p) {
+      var part = el('span', 'gauge-part ' + (p.key.indexOf('seg-') === 0 ? 'wg-key ' + p.key : 'z-' + p.key));
+      part.style.flexGrow = String(p.value);
+      bar.appendChild(part);
+    });
+    card.appendChild(bar);
+    var days = w.metric === 'tsb';
+    var list = el('ul', 'wg-parts');
+    (days ? result.parts : parts).forEach(function (p) {
+      var li = el('li');
+      li.appendChild(el('span', 'wg-key ' + (days ? 'z-' + p.key : p.key)));
+      li.appendChild(el('span', '', p.label + ' : ' + Math.round(p.value / total * 100) + ' % (' +
+        (days ? p.value + ' j' : lib().format(w.metric, p.value)) + ')'));
+      list.appendChild(li);
+    });
+    card.appendChild(list);
+    note(card, (days ? 'Jours passés dans chaque zone sur ' : 'Part de chaque sport sur ') + lib().periodLabel(w.days) + '.');
+  }
+
+  function content(card, w, result) {
+    var metric = lib().metric(w.metric);
+    if (w.kind === 'chiffre') figure(card, w, result);
+    else if (w.kind === 'jauge') gauge(card, w, result);
+    else if (w.kind === 'comparaison') compare(card, w, result);
+    else if (w.kind === 'tableau') table(card, w, result);
+    else if (w.kind === 'repartition') split(card, w, result);
+    else {
+      var spec = chartSpec(w, result);
+      card.appendChild(draw(spec));
+      if (metric.source === 'plan') card.appendChild(legend([['planned', 'Prévu'], ['done', 'Réalisé']]));
+      else if (result.stacked) card.appendChild(legend(SPORTS.map(function (s) { return ['seg-' + s[0], s[1]]; })));
+      else if (metric.lines) card.appendChild(legend([['ctl', 'Forme (CTL)'], ['atl', 'Fatigue (ATL)'], ['tsb', 'Fraîcheur (TSB)']]));
+      if (metric.source !== 'curve' && result.group !== 'jour') {
+        var per = result.group === 'mois' ? 'mois' : 'semaine';
+        note(card, (metric.source === 'wellness' ? 'Moyenne par ' : 'Un point par ') + per + ' ; ' +
+          (per === 'mois' ? 'le mois en cours est incomplet.' : 'la semaine en cours est incomplète.'));
+      }
+    }
+    if (w.metric === 'effort') note(card, 'Estimation à partir de ta fréquence cardiaque (charge cardiaque intervals.icu) : ce n’est pas la formule de Strava.');
   }
 
   /* ---------- Réglages ---------- */
@@ -359,7 +697,7 @@
     return box;
   }
 
-  // Les quatre champs d'un widget ; `change` reçoit { champ: valeur }.
+  // Les champs d'un widget ; `change` reçoit { champ: valeur }.
   function fields(prefix, spec, change) {
     var L = lib();
     var metric = L.metric(spec.metric);
@@ -377,6 +715,14 @@
     }
     row.appendChild(select(prefix + '-days', 'Période', L.PERIODS.map(function (d) { return [d, L.periodLabel(d)]; }),
       spec.days, function (v) { change({ days: Number(v) }); }));
+    var groups = L.groupsFor(spec.metric, spec.kind, spec.days);
+    if (groups.length > 1) {
+      row.appendChild(select(prefix + '-group', 'Regroupement',
+        [['', 'Automatique']].concat(groups.map(function (g) { return [g, L.GROUPS[g]]; })),
+        spec.group || '', function (v) { change({ group: v }); }));
+    }
+    row.appendChild(select(prefix + '-size', 'Largeur', [1, 2, 3].map(function (n) { return [n, L.SIZES[n]]; }),
+      L.sizeOf(spec), function (v) { change({ size: Number(v) }); }));
     return row;
   }
 
@@ -415,7 +761,7 @@
 
   function widgetCard(w, index, count, info) {
     var metric = lib().metric(w.metric);
-    var card = el('section', 'card wg-card' + (w.kind === 'chiffre' ? ' wg-figure' : ''));
+    var card = el('section', 'card wg-card wg-s' + lib().sizeOf(w));
     var head = el('h2', 'card-title', lib().title(w));
     var isPlan = metric.source === 'plan';
     var sample = !info.connected && (!isPlan || info.plan.sample);
@@ -429,14 +775,15 @@
     var result = lib().compute(w, isPlan ? info.plan.data : info.data, info.today);
     if (waiting) {
       card.appendChild(el('p', 'meta', 'Chargement…'));
+    } else if (result.unavailable) {
+      card.appendChild(el('p', 'meta', 'Effort relatif indisponible : aucune activité de la période n’a de mesure cardiaque.'));
     } else if (result.empty) {
       card.appendChild(el('p', 'meta', isPlan
         ? 'Aucune séance prévue ou faite sur cette période. Elles s’enregistrent depuis l’onglet Semaine.'
-        : 'Pas de données sur cette période.'));
-    } else if (w.kind === 'chiffre') {
-      figure(card, w, result);
+        : w.metric === 'effort' ? 'Effort relatif indisponible : pas de mesure cardiaque sur cette période.'
+          : 'Pas de données sur cette période.'));
     } else {
-      chart(card, w, result);
+      content(card, w, result);
     }
     if (isPlan && !info.connected && !info.plan.sample) {
       card.appendChild(el('p', 'meta', 'Sans intervals.icu, seules tes cases cochées comptent comme réalisé.'));
@@ -518,6 +865,15 @@
     }
     container.appendChild(addPanel(widgets.length));
   }
+
+  // Graphiques et pastilles réutilisés par les autres onglets.
+  function mark(node, kind, value) {
+    var rating = root.Analysis.rate(kind, value);
+    if (rating) node.appendChild(chip(rating));
+    return node;
+  }
+
+  root.Charts = { draw: draw, chip: chip, mark: mark, formPanel: formPanel };
 
   root.App.registerView({ id: VIEW, title: 'Suivi personnalisé', parent: 'suivi', order: 2.1, render: render });
 })(typeof window !== 'undefined' ? window : globalThis);

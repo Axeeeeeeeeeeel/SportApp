@@ -250,8 +250,29 @@
           ['moins de −30', 'Grosse fatigue'],
           ['−30 à moins de −10', 'Charge productive'],
           ['−10 à 5', 'Équilibre'],
-          ['plus de 5 à 25', 'Frais'],
-          ['plus de 25', 'Très frais']
+          ['plus de 5 à 20', 'Frais'],
+          ['plus de 20', 'Très frais']
+        ] },
+        'Couleurs de la fraîcheur, avec leur nom écrit : ce sont les zones « Form » de la page Fitness d\'intervals.icu, qui les reprend de Joe Friel (indiqué par l\'auteur d\'intervals.icu sur son forum en 2021).',
+        { table: [
+          ['Fraîcheur (TSB)', 'Zone'],
+          ['plus de 20', 'Transition (orange clair)'],
+          ['6 à 20', 'Frais (bleu)'],
+          ['−10 à 5', 'Zone grise (gris)'],
+          ['−30 à −11', 'Optimal (vert)'],
+          ['sous −30', 'Risque élevé (rouge)']
+        ] },
+        { table: [
+          ['Repère', 'Plages'],
+          ['Charge d\'une séance', 'facile sous 50, modérée 50 à 79, dure 80 à 149, très dure 150 à 299, extrême à partir de 300'],
+          ['Effort relatif d\'une séance', 'facile sous 50, modéré 50 à 99, difficile 100 à 199, très difficile à partir de 200'],
+          ['Fatigue (ATL / CTL)', 'sous 0,8 en dessous de ton habitude, 0,8 à 1,3 habituel, 1,3 à 1,5 au-dessus, 1,5 et plus bien au-dessus'],
+          ['7 derniers jours (charge, effort…)', 'mêmes rapports, comparés à la moyenne des 3 périodes de 7 jours d\'avant']
+        ] },
+        { list: [
+          'Effort relatif : estimation égale à la charge cardiaque calculée par intervals.icu (environ 100 pour une heure au seuil). La formule de Strava n\'est pas publique. Sans capteur cardio, il est indisponible.',
+          'Charge : les paliers jusqu\'à 150 sont propres à l\'application ; au-delà, ils suivent les repères de récupération d\'Andrew Coggan (TrainingPeaks : moins de 150 faible, 150 à 300 moyen, 300 à 450 élevé, plus de 450 très élevé).',
+          'Fatigue et semaine : repères inspirés du rapport charge récente / habituelle de Tim Gabbett (0,8 à 1,3 ; alerte à 1,5), une approche discutée.'
         ] },
         { list: [
           'Une remarque s\'ajoute si la CTL a gagné plus de 8 points en 7 jours.',
@@ -263,7 +284,8 @@
           'L\'exemple proposé sans compte utilise des données inventées (moyennes exponentielles sur 42 et 7 jours).'
         ] },
         { limits: [
-          'Les seuils de fraîcheur sont des repères courants simplifiés, pas un diagnostic.',
+          'Toutes ces plages sont des repères courants, pas un diagnostic ni des mesures validées pour toi.',
+          'intervals.icu peut afficher la forme en pourcentage de la condition : ses zones ne tombent alors pas aux mêmes moments qu\'ici (valeurs absolues).',
           'La charge dépend des zones réglées sur intervals.icu et des capteurs utilisés.',
           'La lecture de la courbe d\'allure repose sur une interprétation supposée du format renvoyé par intervals.icu.'
         ] }
@@ -305,7 +327,7 @@
         'Périodes : 7, 28, 42, 90 jours, 6 mois ou 1 an, aujourd\'hui compris. L\'écart affiché compare avec la période de même durée juste avant.',
         { table: [
           ['Mesure', 'Calcul sur la période'],
-          ['Charge, temps, distance, dénivelé', 'somme des activités'],
+          ['Charge, effort relatif, temps, distance, dénivelé', 'somme des activités'],
           ['Puissance moyenne et pondérée (vélo)', 'moyenne des activités, pondérée par leur temps en mouvement (à défaut leur durée)'],
           ['Allure moyenne (course et trail)', 'temps en mouvement total / distance totale'],
           ['CTL, ATL, TSB, poids', 'dernière valeur connue'],
@@ -314,7 +336,9 @@
           ['Prévu contre réalisé', 'réalisé / prévu, sur les semaines terminées qui avaient un prévu']
         ] },
         { list: [
-          'Barres : un point par jour jusqu\'à 14 jours, sinon par semaine (du lundi), la semaine en cours étant partielle.',
+          'Affichages selon la mesure : chiffre clé, courbe, barres, jauge, comparaison avec la période précédente, tableau, répartition. « Configurer » change un widget existant : mesure, affichage, sport, période, regroupement (jour, semaine, mois) et largeur.',
+          'Sans regroupement choisi : un point par jour jusqu\'à 14 jours, sinon par semaine (du lundi), la semaine en cours étant partielle. Les courbes de santé et de forme restent au jour.',
+          'Sur un graphique, survole ou touche un point (ou utilise les flèches du clavier) pour lire ses valeurs.',
           'Le prévu contre réalisé utilise le même rapprochement que la vue Semaine.',
           'Une donnée absente ou nulle est ignorée, elle ne compte pas comme un zéro dans les moyennes.'
         ] },

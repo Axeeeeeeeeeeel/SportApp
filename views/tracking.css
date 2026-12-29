@@ -28,3 +28,4 @@
 
 .import-line { margin: 8px 0; }
 .import-choice { display: flex; align-items: baseline; gap: 6px; margin: 3px 0; }
+@media (min-width: 640px) { .grid > .card-wide { grid-column: span 2; } }

@@ -51,10 +51,11 @@
     return section;
   }
 
-  function stat(label, value) {
+  function stat(label, value, rating) {
     var box = el('div', 'stat');
     box.appendChild(el('span', 'stat-label', label));
-    box.appendChild(el('span', 'stat-value', value));
+    box.appendChild(el('span', 'stat-value' + (rating ? ' zone-text z-' + rating.key : ''), value));
+    if (rating) box.appendChild(root.Charts.chip(rating));
     return box;
   }
 
@@ -336,20 +337,6 @@
     graph.appendChild(svg('polyline', { points: points.join(' '), 'class': 'line ' + className }));
   }
 
-  function lineChart(series, keys, description) {
-    var values = [0];
-    series.forEach(function (p) { keys.forEach(function (k) { values.push(p[k[0]]); }); });
-    var f = frame(description, Math.floor(Math.min.apply(null, values) / 10) * 10,
-      Math.ceil(Math.max.apply(null, values) / 10) * 10 || 10);
-    var x = function (i) { return LEFT + (W - LEFT - RIGHT) * i / Math.max(series.length - 1, 1); };
-    keys.forEach(function (k) {
-      polyline(f.node, series.map(function (p, i) { return x(i).toFixed(1) + ',' + f.y(p[k[0]]).toFixed(1); }), k[1]);
-    });
-    xLabel(f.node, LEFT, shortDate(series[0].date), 'start');
-    xLabel(f.node, W - RIGHT, shortDate(series[series.length - 1].date), 'end');
-    return f.node;
-  }
-
   function legend(items) {
     var row = el('div', 'legend');
     items.forEach(function (item) {
@@ -377,22 +364,43 @@
     var now = card('Où j\'en suis (' + shortDate(last.date) + ')', sample);
     var stats = el('div', 'stats');
     stats.appendChild(stat('Forme (CTL)', round(last.ctl)));
-    stats.appendChild(stat('Fatigue (ATL)', round(last.atl)));
-    stats.appendChild(stat('Fraîcheur (TSB)', signed(last.tsb)));
+    stats.appendChild(stat('Fatigue (ATL)', round(last.atl), root.Analysis.rate('fatigue', last.atl, last.ctl)));
+    stats.appendChild(stat('Fraîcheur (TSB)', signed(last.tsb), root.Analysis.rate('tsb', last.tsb)));
     now.appendChild(stats);
     now.appendChild(el('h3', '', reading.title));
     now.appendChild(el('p', '', reading.text));
 
-    var load = card('Forme et fatigue', sample);
-    load.appendChild(lineChart(shown, [['ctl', 'ctl'], ['atl', 'atl']],
-      'Forme et fatigue sur ' + shown.length + ' jours. Dernière forme ' + round(last.ctl) + ', dernière fatigue ' + round(last.atl) + '.'));
+    var load = card('Forme, fatigue et fraîcheur', sample, 'card-wide');
+    var dates = shown.map(function (p) { return shortDate(p.date); });
+    var column = function (k) { return shown.map(function (p) { return p[k]; }); };
+    load.appendChild(root.Charts.draw({
+      id: 'suivi-graph-forme',
+      label: 'Forme, fatigue et fraîcheur sur ' + shown.length + ' jours. Dernière forme ' + round(last.ctl) +
+        ', dernière fatigue ' + round(last.atl) + ', dernière fraîcheur ' + signed(last.tsb) + '.',
+      heads: dates,
+      panels: [
+        { h: 160, fmt: round, series: [
+          { name: 'Forme (CTL)', cls: 'ctl', type: 'line', values: column('ctl') },
+          { name: 'Fatigue (ATL)', cls: 'atl', type: 'line', values: column('atl') }] },
+        root.Charts.formPanel(column('tsb'))
+      ]
+    }));
     load.appendChild(legend([['ctl', 'Forme (CTL, moyenne longue)'], ['atl', 'Fatigue (ATL, moyenne courte)']]));
+    load.appendChild(el('p', 'meta', 'Bandeau du bas : fraîcheur = forme − fatigue. Zones de Joe Friel, reprises par intervals.icu : des repères, pas un avis médical.'));
+    return [now, load];
+  }
 
-    var fresh = card('Fraîcheur', sample);
-    fresh.appendChild(lineChart(shown, [['tsb', 'tsb']],
-      'Fraîcheur sur ' + shown.length + ' jours. Dernière valeur ' + signed(last.tsb) + '.'));
-    fresh.appendChild(el('p', 'meta', 'Forme moins fatigue : négatif quand tu charges, positif quand tu récupères.'));
-    return [now, load, fresh];
+  // Charge et effort relatif des 7 derniers jours, comparés à l'habitude.
+  function habitLines(section, activities) {
+    [['load', 'Charge'], ['effort', 'Effort relatif (estimation)']].forEach(function (f) {
+      var h = root.Analysis.habit(activities, f[0], today());
+      var p = el('p', 'meta', f[1] + ', 7 derniers jours : ' + (h ? round(h.value) : 'indisponible sans capteur cardio'));
+      if (h && h.rating) {
+        p.appendChild(root.Charts.chip(h.rating));
+        p.appendChild(el('span', '', ' habitude ' + round(h.usual)));
+      }
+      section.appendChild(p);
+    });
   }
 
   function weeklyCard(activities, sample) {
@@ -413,6 +421,7 @@
     });
     section.appendChild(f.node);
     section.appendChild(el('p', 'meta', 'Semaine en cours (incomplète) : charge ' + round(last.load) + ', ' + fmt(last.minutes) + '.'));
+    habitLines(section, activities);
     return section;
   }
 

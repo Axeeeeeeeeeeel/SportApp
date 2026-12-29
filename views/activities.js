@@ -34,7 +34,7 @@
         date: a.date,
         sport: a.renfo ? 'renfo' : SPORTS[a.sport] ? a.sport : 'autre',
         name: typeof a.name === 'string' ? a.name : '',
-        minutes: num(a.minutes), distance: num(a.distance), elevation: num(a.elevation), load: num(a.load),
+        minutes: num(a.minutes), distance: num(a.distance), elevation: num(a.elevation), load: num(a.load), effort: num(a.effort),
         manual: false
       };
       if (a.id) { item.id = a.id; item.details = a.details || {}; }
@@ -217,6 +217,20 @@
     return box;
   }
 
+  // Charge et effort relatif, colorés et nommés.
+  function scores(item) {
+    var row = el('p', 'act-facts act-scores');
+    [['Charge', 'charge', item.load], ['Effort relatif (estimation)', 'effort', item.effort]].forEach(function (s) {
+      if (!s[2] && s[1] === 'charge') return;
+      var part = el('span', 'act-score', s[0] + ' ');
+      var rating = root.Analysis.rate(s[1], s[2]);
+      part.appendChild(el('strong', rating ? 'zone-text z-' + rating.key : '', s[2] ? Math.round(s[2]) : 'indisponible (pas de cardio)'));
+      if (rating) part.appendChild(root.Charts.chip(rating));
+      row.appendChild(part);
+    });
+    return row;
+  }
+
   function card(item) {
     var box = el('article', 'card act-card ' + (item.sport === 'autre' ? '' : item.sport));
     var head = el('div', 'act-head');
@@ -229,8 +243,8 @@
     if (item.minutes) facts.push((item.manual ? 'Durée prévue ' : 'Durée ') + root.App.formatMinutes(item.minutes));
     if (item.distance) facts.push((Math.round(item.distance / 100) / 10).toString().replace('.', ',') + ' km');
     if (item.elevation) facts.push('D+ ' + Math.round(item.elevation) + ' m');
-    if (item.load) facts.push('Charge ' + Math.round(item.load));
     if (facts.length) box.appendChild(el('p', 'act-facts', facts.join(' · ')));
+    if (!item.manual) box.appendChild(scores(item));
     if (item.id) {
       var shownOpen = open === item.id;
       var more = button('act-open-' + item.id, shownOpen ? 'Fermer le détail' : 'Voir le détail', 'btn', function () { openDetail(item.id); });

@@ -14,6 +14,7 @@
 .chart .bar.seg-velo { fill: var(--velo); opacity: 1; }
 .chart .bar.seg-trail { fill: var(--trail); opacity: 1; }
 .chart .bar.seg-autre { fill: var(--muted); opacity: 1; }
+.chart .bar.power { fill: var(--accent); }
 .chart .dot { fill: var(--accent); }
 .chart .dot.ctl { fill: var(--velo); }
 .chart .dot.atl { fill: var(--renfo); }
@@ -24,3 +25,63 @@
 .wg-key.seg-trail { background: var(--trail); }
 .wg-key.seg-autre { background: var(--muted); }
 .wg-key.planned { background: #f9cdb2; }
+
+/* Largeur choisie : une seule colonne sur téléphone. */
+@media (min-width: 640px) { .wg-card.wg-s2 { grid-column: span 2; } }
+.wg-card.wg-s3 { grid-column: 1 / -1; }
+
+/* Graphiques avec lecture au survol et au toucher. */
+.xbox, .xholder { min-width: 0; width: 100%; }
+.xholder { overflow: hidden; }
+.chart.xchart { max-width: none; touch-action: pan-y; cursor: crosshair; }
+.chart .line.ctl { stroke: var(--velo); }
+.chart .line.atl { stroke: var(--renfo); }
+.chart .line.tsb { stroke: var(--text); }
+.chart .line.planned { stroke: #e2a074; stroke-dasharray: 5 3; }
+.chart .line.done { stroke: var(--accent); }
+.chart .dot.tsb { fill: var(--text); }
+.chart .bar.ctl { fill: var(--velo); }
+.chart .bar.atl { fill: var(--renfo); }
+.chart .bar.tsb { fill: var(--muted); }
+.chart .xcursor { stroke: var(--muted); stroke-dasharray: 2 2; pointer-events: none; }
+.chart .band-label { fill: var(--text); opacity: .65; }
+.xread { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: .85rem; min-height: 1.6em; }
+.xitem { display: inline-flex; align-items: center; gap: 4px; }
+.wg-key.tsb { background: var(--text); }
+.wg-key.done, .wg-key.power { background: var(--accent); }
+
+/* Zones de valeurs (mêmes couleurs que la page Fitness d'intervals.icu) : libellé toujours écrit. */
+.z-transition { --z-bg: #ffe6c7; --z-fg: #8f4700; }
+.z-frais, .z-bas { --z-bg: #d8e9fb; --z-fg: #14528f; }
+.z-gris { --z-bg: #e6e6ea; --z-fg: #4b4d55; }
+.z-optimal, .z-ok { --z-bg: #d8efdd; --z-fg: #1d6530; }
+.z-risque, .z-tres { --z-bg: #fbdadc; --z-fg: #a11a20; }
+.z-haut { --z-bg: #ffe6c7; --z-fg: #8f4700; }
+.z-extreme { --z-bg: #a11a20; --z-fg: #ffffff; }
+.zone { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: var(--z-bg);
+  color: var(--z-fg); font-size: .75rem; font-weight: 600; line-height: 1.4; vertical-align: middle; letter-spacing: 0; text-transform: none; }
+.zone-text { color: var(--z-fg); }
+.zone-text.z-extreme { color: var(--z-bg); }
+.chart .band { fill: var(--z-bg); }
+
+.gauge { position: relative; display: flex; gap: 2px; height: 14px; margin: 8px 0; }
+.gauge-part { flex-basis: 0; background: var(--z-bg); }
+.gauge-part.wg-key { width: auto; height: auto; }
+.gauge-part.wg-key.seg-velo { background: var(--velo); }
+.gauge-part.wg-key.seg-trail { background: var(--trail); }
+.gauge-part.wg-key.seg-autre { background: var(--muted); }
+.gauge-mark { position: absolute; top: -4px; width: 3px; height: 22px; margin-left: -1px; background: var(--text); }
+.wg-key.z-transition, .wg-key.z-frais, .wg-key.z-gris, .wg-key.z-optimal, .wg-key.z-risque { display: inline-block; height: 10px; background: var(--z-bg); }
+.wg-parts { list-style: none; margin: 4px 0; padding: 0; }
+.wg-parts li { display: flex; align-items: center; gap: 6px; }
+
+.cmp { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; margin: 6px 0; }
+.cmp-track { grid-column: 1 / -1; height: 10px; background: var(--bg); }
+.cmp-bar { display: block; height: 100%; background: var(--accent); }
+.cmp-bar.before { background: var(--muted); }
+
+.wg-scroll { max-height: 300px; overflow: auto; margin: 6px 0; }
+.wg-table { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.wg-table th, .wg-table td { padding: 3px 6px; border-bottom: 1px solid var(--border); text-align: right; }
+.wg-table th:first-child, .wg-table td:first-child { text-align: left; white-space: nowrap; }
+.wg-table th { position: sticky; top: 0; background: var(--card); }

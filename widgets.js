@@ -4,31 +4,38 @@
   'use strict';
 
   var PERIODS = [7, 28, 42, 90, 182, 365];
-  var TYPES = { chiffre: 'Chiffre clé', courbe: 'Courbe', barres: 'Barres' };
+  var TYPES = { chiffre: 'Chiffre clé', courbe: 'Courbe', barres: 'Barres', jauge: 'Jauge',
+    comparaison: 'Comparaison avec la période précédente', tableau: 'Tableau', repartition: 'Répartition' };
+  var GROUPS = { jour: 'Par jour', semaine: 'Par semaine', mois: 'Par mois' };
+  var SIZES = { 1: 'Petit', 2: 'Moyen', 3: 'Pleine largeur' };
   var SPORT_LABELS = { tous: 'Tous les sports', velo: 'Vélo', trail: 'Trail', autre: 'Autres', renfo: 'Renfo', parSport: 'Détail par sport' };
   var ACT_SPORTS = ['tous', 'velo', 'trail', 'autre', 'parSport'];
-  var ALL = ['chiffre', 'courbe', 'barres'];
+  // L'ordre compte : le premier affichage est celui d'un widget sans choix.
+  var SUM = ['chiffre', 'courbe', 'barres', 'jauge', 'comparaison', 'tableau', 'repartition'];
+  var MEAN = ['chiffre', 'courbe', 'barres', 'comparaison', 'tableau'];
+  var LOAD = ['chiffre', 'courbe', 'jauge', 'comparaison', 'tableau'];
 
   // source : wellness (un point par jour), activities (une ligne par activité), plan (semaines), curve (records).
   // agg : sum (cumul), avg (moyenne), last (dernière valeur connue).
   var METRICS = [
-    { id: 'forme', label: 'Forme et fatigue (CTL, ATL)', source: 'wellness', agg: 'last', types: ['courbe'], lines: ['ctl', 'atl'] },
-    { id: 'ctl', label: 'Forme (CTL)', source: 'wellness', agg: 'last', types: ['chiffre', 'courbe'] },
-    { id: 'atl', label: 'Fatigue (ATL)', source: 'wellness', agg: 'last', types: ['chiffre', 'courbe'] },
-    { id: 'tsb', label: 'Fraîcheur (TSB)', source: 'wellness', agg: 'last', types: ['chiffre', 'courbe'] },
-    { id: 'charge', label: 'Charge', source: 'activities', agg: 'sum', field: 'load', types: ALL, sports: ACT_SPORTS },
-    { id: 'temps', label: 'Temps d’entraînement', source: 'activities', agg: 'sum', field: 'minutes', types: ALL, sports: ACT_SPORTS },
-    { id: 'distance', label: 'Distance', source: 'activities', agg: 'sum', field: 'distance', unit: 'km', types: ALL, sports: ACT_SPORTS },
-    { id: 'denivele', label: 'Dénivelé positif', source: 'activities', agg: 'sum', field: 'elevation', unit: 'm', types: ALL, sports: ACT_SPORTS },
-    { id: 'puissance', label: 'Puissance moyenne (vélo)', source: 'activities', agg: 'avg', field: 'watts', unit: 'W', types: ALL, sports: ['velo'] },
-    { id: 'puissanceNP', label: 'Puissance pondérée (vélo)', source: 'activities', agg: 'avg', field: 'npWatts', unit: 'W', types: ALL, sports: ['velo'] },
-    { id: 'allure', label: 'Allure moyenne (course et trail)', source: 'activities', agg: 'avg', field: 'pace', unit: '/km', types: ['chiffre', 'courbe'], sports: ['trail'] },
-    { id: 'records', label: 'Courbe de puissance (records)', source: 'curve', unit: 'W', types: ['courbe'] },
-    { id: 'sommeil', label: 'Sommeil', source: 'wellness', agg: 'avg', field: 'sleepSecs', types: ALL },
-    { id: 'poids', label: 'Poids', source: 'wellness', agg: 'last', field: 'weight', unit: 'kg', types: ['chiffre', 'courbe'] },
-    { id: 'fcRepos', label: 'FC de repos', source: 'wellness', agg: 'avg', field: 'restingHR', unit: 'bpm', types: ['chiffre', 'courbe'] },
-    { id: 'vfc', label: 'Variabilité cardiaque (VFC)', source: 'wellness', agg: 'avg', field: 'hrv', unit: 'ms', types: ['chiffre', 'courbe'] },
-    { id: 'prevu', label: 'Prévu contre réalisé', source: 'plan', agg: 'sum', types: ['barres', 'chiffre'], sports: ['tous', 'velo', 'trail', 'renfo'] }
+    { id: 'forme', label: 'Forme et fatigue (CTL, ATL)', source: 'wellness', agg: 'last', types: ['courbe', 'tableau'], lines: ['ctl', 'atl'] },
+    { id: 'ctl', label: 'Forme (CTL)', source: 'wellness', agg: 'last', types: ['chiffre', 'courbe', 'barres', 'comparaison', 'tableau'] },
+    { id: 'atl', label: 'Fatigue (ATL)', source: 'wellness', agg: 'last', types: LOAD.concat('barres') },
+    { id: 'tsb', label: 'Fraîcheur (TSB)', source: 'wellness', agg: 'last', types: LOAD.concat('barres', 'repartition') },
+    { id: 'charge', label: 'Charge', source: 'activities', agg: 'sum', field: 'load', types: SUM, sports: ACT_SPORTS },
+    { id: 'effort', label: 'Effort relatif (estimation)', source: 'activities', agg: 'sum', field: 'effort', types: SUM, sports: ACT_SPORTS },
+    { id: 'temps', label: 'Temps d’entraînement', source: 'activities', agg: 'sum', field: 'minutes', types: SUM, sports: ACT_SPORTS },
+    { id: 'distance', label: 'Distance', source: 'activities', agg: 'sum', field: 'distance', unit: 'km', types: SUM, sports: ACT_SPORTS },
+    { id: 'denivele', label: 'Dénivelé positif', source: 'activities', agg: 'sum', field: 'elevation', unit: 'm', types: SUM, sports: ACT_SPORTS },
+    { id: 'puissance', label: 'Puissance moyenne (vélo)', source: 'activities', agg: 'avg', field: 'watts', unit: 'W', types: MEAN, sports: ['velo'] },
+    { id: 'puissanceNP', label: 'Puissance pondérée (vélo)', source: 'activities', agg: 'avg', field: 'npWatts', unit: 'W', types: MEAN, sports: ['velo'] },
+    { id: 'allure', label: 'Allure moyenne (course et trail)', source: 'activities', agg: 'avg', field: 'pace', unit: '/km', types: MEAN, sports: ['trail'] },
+    { id: 'records', label: 'Courbe de puissance (records)', source: 'curve', unit: 'W', types: ['courbe', 'tableau'] },
+    { id: 'sommeil', label: 'Sommeil', source: 'wellness', agg: 'avg', field: 'sleepSecs', types: MEAN },
+    { id: 'poids', label: 'Poids', source: 'wellness', agg: 'last', field: 'weight', unit: 'kg', types: MEAN },
+    { id: 'fcRepos', label: 'FC de repos', source: 'wellness', agg: 'avg', field: 'restingHR', unit: 'bpm', types: MEAN },
+    { id: 'vfc', label: 'Variabilité cardiaque (VFC)', source: 'wellness', agg: 'avg', field: 'hrv', unit: 'ms', types: MEAN },
+    { id: 'prevu', label: 'Prévu contre réalisé', source: 'plan', agg: 'sum', types: ['barres', 'chiffre', 'courbe', 'jauge', 'tableau'], sports: ['tous', 'velo', 'trail', 'renfo'] }
   ];
 
   var STARTER = [
@@ -65,6 +72,9 @@
       var sports = sportsFor(m.id, kind);
       out.sport = sports.indexOf(spec.sport) !== -1 ? spec.sport : sports[0];
     }
+    // Réglages facultatifs : absents, le widget garde son affichage d'origine.
+    if (groupsFor(m.id, kind, out.days).indexOf(spec.group) !== -1) out.group = spec.group;
+    if (SIZES[spec.size] && typeof spec.size === 'number') out.size = spec.size;
     return out;
   }
 
@@ -72,7 +82,30 @@
   function sportsFor(id, kind) {
     var m = metric(id);
     if (!m || !m.sports) return [];
-    return m.sports.filter(function (s) { return s !== 'parSport' || kind === 'barres'; });
+    if (kind === 'repartition') return ['tous'];
+    return m.sports.filter(function (s) { return s !== 'parSport' || kind === 'barres' || kind === 'tableau'; });
+  }
+
+  // Regroupements possibles : par jour jusqu'à 90 jours, par mois à partir de 90.
+  function groupsFor(id, kind, days) {
+    var m = metric(id);
+    if (!m || (m.source !== 'activities' && m.source !== 'wellness')) return [];
+    if (kind !== 'courbe' && kind !== 'barres' && kind !== 'tableau') return [];
+    return ['jour', 'semaine', 'mois'].filter(function (g) {
+      return g === 'jour' ? days <= 90 : g === 'mois' ? days >= 90 : days > 7;
+    });
+  }
+
+  // Regroupement appliqué ; 'jour' pour le wellness en courbe et en tableau court.
+  function groupOf(w) {
+    if (w.group) return w.group;
+    var m = metric(w.metric);
+    if (m.source === 'wellness' && (w.kind === 'courbe' || (w.kind === 'tableau' && w.days <= 28))) return 'jour';
+    return w.days > 14 ? 'semaine' : 'jour';
+  }
+
+  function sizeOf(w) {
+    return w.size || (w.kind === 'courbe' || w.kind === 'barres' ? 2 : 1);
   }
 
   function normalize(widgets) {
@@ -142,9 +175,20 @@
   function weeksIn(days) { return Math.max(1, Math.round(days / 7)); }
 
   // Jusqu'à 14 jours : un point par jour. Au-delà : par semaine (lundi), la dernière en cours.
-  function buckets(days, today) {
+  function buckets(days, today, group) {
     var out = [], i;
-    if (days <= 14) {
+    if (group === 'mois') {
+      // Du premier mois touché par la période au mois en cours.
+      var month = addDays(today, -(days - 1)).slice(0, 8) + '01';
+      while (month <= today) {
+        var next = addDays(month, 32).slice(0, 8) + '01';
+        var last = addDays(next, -1);
+        out.push({ start: month, end: last > today ? today : last });
+        month = next;
+      }
+      return out;
+    }
+    if (group === 'jour' || (!group && days <= 14)) {
       for (i = days - 1; i >= 0; i--) {
         var d = addDays(today, -i);
         out.push({ start: d, end: d });
@@ -170,10 +214,13 @@
         return;
       }
       var from = addDays(today, -(2 * w.days - 1));
-      // Les barres hebdomadaires remontent au lundi de la première semaine.
-      var b = buckets(w.days, today)[0].start;
+      // Les barres remontent au début de la première semaine ou du premier mois.
+      var b = buckets(w.days, today, w.group)[0].start;
       if (m.source === 'plan') from = b;
       if (b < from) from = b;
+      // La jauge d'un cumul compare 7 jours aux 3 semaines précédentes.
+      var habit = addDays(today, -27);
+      if (m.source === 'activities' && habit < from) from = habit;
       if (from < out.from) out.from = from;
       if (m.source === 'wellness') out.wellness = true;
       else out.activities = true;
@@ -252,6 +299,17 @@
 
   function lastValue(points) { return points.length ? points[points.length - 1].value : null; }
 
+  // Regroupe des points quotidiens : moyenne par jour, semaine ou mois.
+  function grouped(data, id, groups) {
+    return groups.map(function (b) {
+      return { date: b.start, value: average(wellnessPoints(data.wellness, id, b.start, b.end)) };
+    });
+  }
+
+  function rateOf(kind, value, ref) {
+    return root.Analysis.rate(kind, value, ref);
+  }
+
   function computeWellness(w, m, data, today) {
     var from = addDays(today, -(w.days - 1));
     var before = addDays(today, -(2 * w.days - 1));
@@ -261,19 +319,40 @@
     var previous = wellnessPoints(data.wellness, ids[0], before, addDays(from, -1));
     var value = m.agg === 'avg' ? average(points) : lastValue(points);
     var past = m.agg === 'avg' ? average(previous) : lastValue(previous);
-    if (w.kind === 'barres') {
-      series = [{ id: m.id, points: buckets(w.days, today).map(function (b) {
-        return { date: b.start, value: average(wellnessPoints(data.wellness, m.id, b.start, b.end)) };
-      }) }];
+    var date = points.length ? points[points.length - 1].date : '';
+    var group = groupOf(w);
+    var daily = series;
+    if (group !== 'jour' || w.kind === 'barres') {
+      var groups = buckets(w.days, today, group);
+      series = ids.map(function (id) { return { id: id, points: grouped(data, id, groups) }; });
     }
-    return {
+    // La fatigue se juge par rapport à la forme du même jour.
+    var day = between(data.wellness, date, date)[0];
+    var ref = day && isNumber(day.ctl) ? day.ctl : null;
+    var out = {
       value: value,
+      previous: past,
       delta: value !== null && past !== null ? value - past : null,
-      date: points.length ? points[points.length - 1].date : '',
+      date: date,
+      rating: m.id === 'tsb' ? rateOf('tsb', value) : m.id === 'atl' && value !== null ? rateOf('fatigue', value, ref) : null,
+      ref: ref,
       series: series,
       from: from,
+      group: group,
       empty: !points.length
     };
+    if (w.kind === 'repartition') {
+      // Fraîcheur : nombre de jours passés dans chaque zone.
+      var counts = {};
+      daily[0].points.forEach(function (p) {
+        var k = rateOf('tsb', p.value).key;
+        counts[k] = (counts[k] || 0) + 1;
+      });
+      out.parts = root.Analysis.FORM_ZONES.map(function (z) {
+        return { key: z.key, label: z.label + ' (' + z.range + ')', value: counts[z.key] || 0 };
+      });
+    }
+    return out;
   }
 
   function computeActivities(w, m, data, today) {
@@ -281,22 +360,41 @@
     var before = addDays(today, -(2 * w.days - 1));
     var now = aggregate(data.activities, m, w.sport, from, today);
     var past = aggregate(data.activities, m, w.sport, before, addDays(from, -1));
-    var groups = buckets(w.days, today);
-    var points = groups.map(function (b) {
+    var group = groupOf(w);
+    var points = buckets(w.days, today, group).map(function (b) {
       var r = aggregate(data.activities, m, w.sport, b.start, b.end);
       return { date: b.start, value: r.value, split: r.split };
     });
-    return {
-      value: now.count || m.agg === 'sum' ? now.value : null,
+    // Effort relatif sans aucune mesure cardiaque : indisponible, et non zéro.
+    var unavailable = m.id === 'effort' && !now.count &&
+      between(data.activities, from, today).some(function (a) { return sportOk(a, w.sport); });
+    var out = {
+      value: unavailable ? null : now.count || m.agg === 'sum' ? now.value : null,
+      previous: past.count ? past.value : null,
       // Pas de comparaison sans activité sur la période précédente.
       delta: past.count && now.count ? now.value - past.value : null,
       count: now.count,
       series: [{ id: m.id, points: points }],
       from: from,
-      weekly: w.days > 14,
+      group: group,
+      weekly: group === 'semaine',
       stacked: w.sport === 'parSport',
+      unavailable: unavailable,
       empty: !points.some(function (p) { return p.value !== null && p.value > 0; })
     };
+    if (m.agg === 'sum') {
+      var mine = list(data.activities).filter(function (a) { return isObject(a) && sportOk(a, w.sport); })
+        .map(function (a) { return { date: a.date, v: m.id === 'distance' ? a.distance / 1000 : a[m.field] }; });
+      out.habit = root.Analysis.habit(mine, 'v', today);
+      if (w.kind === 'jauge') out.empty = !out.habit;
+    }
+    if (w.kind === 'repartition') {
+      out.parts = [['velo', 'Vélo'], ['trail', 'Trail'], ['autre', 'Autres']].map(function (s) {
+        return { key: 'seg-' + s[0], label: s[1], value: now.split[s[0]] };
+      });
+      out.empty = !out.parts.some(function (p) { return p.value > 0; });
+    }
+    return out;
   }
 
   // Prévu et réalisé par semaine, avec le rapprochement de l'application (TrainingLog.match).
@@ -331,6 +429,7 @@
       weeks: counted,
       current: points[points.length - 1],
       series: [{ id: 'prevu', points: points }],
+      group: 'semaine',
       weekly: true,
       empty: !points.some(function (x) { return x.planned > 0 || x.value > 0; })
     };
@@ -370,6 +469,7 @@
 
   function format(id, value) {
     if (value === null || value === undefined || !isFinite(value)) return '—';
+    if (id === 'ctl' || id === 'atl' || id === 'forme' || id === 'tsb') value = Math.round(value);
     if (id === 'temps') return minutesText(value);
     if (id === 'sommeil') return minutesText(value * 60);
     if (id === 'allure') return clock(value, ':') + ' /km';
@@ -405,7 +505,7 @@
   }
 
   var api = {
-    METRICS: METRICS, PERIODS: PERIODS, TYPES: TYPES, SPORT_LABELS: SPORT_LABELS, STARTER: STARTER,
+    METRICS: METRICS, GROUPS: GROUPS, SIZES: SIZES, groupsFor: groupsFor, groupOf: groupOf, sizeOf: sizeOf, PERIODS: PERIODS, TYPES: TYPES, SPORT_LABELS: SPORT_LABELS, STARTER: STARTER,
     metric: metric, check: check, sportsFor: sportsFor, normalize: normalize, add: add, remove: remove,
     move: move, update: update, title: title, periodLabel: periodLabel, buckets: buckets, needs: needs,
     compute: compute, format: format, formatDelta: formatDelta, sampleHistory: sampleHistory

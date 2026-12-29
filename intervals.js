@@ -126,6 +126,8 @@
     if (positif(a.moving_time)) out.movingSecs = a.moving_time;
     if (positif(a.icu_average_watts)) out.watts = a.icu_average_watts;
     if (positif(a.icu_weighted_avg_watts)) out.npWatts = a.icu_weighted_avg_watts;
+    // Charge cardiaque (HRSS ou zones) : base de l'effort relatif estimé. Absente sans capteur cardio.
+    if (positif(a.hr_load)) out.effort = a.hr_load;
     if (typeof a.name === 'string' && a.name.trim()) out.name = a.name.trim().slice(0, 120);
     // Pour le détail : déjà dans la liste, aucune requête de plus.
     if (typeof a.id === 'string' && /^\w+$/.test(a.id)) {

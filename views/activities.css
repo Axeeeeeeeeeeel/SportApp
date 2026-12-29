@@ -16,3 +16,4 @@
 .act-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 8px; align-items: start; margin-top: 8px; }
 .act-list .act-card { margin-bottom: 0; }
 .act-list .act-card:has(.act-detail) { grid-column: 1 / -1; }
+.act-scores { display: flex; flex-wrap: wrap; gap: 2px 16px; }

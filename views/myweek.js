@@ -571,8 +571,16 @@
 
   function summaryLine(it) {
     var load = loadOf(it);
-    return [SPORTS[it.sport], fmt(it.duration), load ? 'charge ' + Math.round(load.score) + ' (' + load.label + ')' : '']
+    return [SPORTS[it.sport], fmt(it.duration), load ? 'charge ' + Math.round(load.score) : '']
       .filter(Boolean).join(' · ');
+  }
+
+  // Ligne de résumé avec la plage de charge, colorée et nommée.
+  function summaryNode(tag, it, suffix) {
+    var node = el(tag, 'meta', summaryLine(it) + (suffix || ''));
+    var load = loadOf(it);
+    if (load && root.Charts) root.Charts.mark(node, 'charge', load.score);
+    return node;
   }
 
   function makeDraggable(node, data) {
@@ -592,7 +600,7 @@
     var title = el('div', 'mw-title', it.title);
     if (it.key) title.appendChild(el('span', 'badge key', 'clé'));
     card.appendChild(title);
-    card.appendChild(el('div', 'meta', summaryLine(it)));
+    card.appendChild(summaryNode('div', it));
     var more = disclosure(id, 'Voir la séance');
     var filled = false;
     function fill() {
@@ -831,7 +839,7 @@
         focus('mw-add-' + day);
       });
       option.appendChild(el('span', 'mw-title', c.item.title));
-      option.appendChild(el('span', 'meta', summaryLine(c.item) + (blocked ? ' · bloqué : blessure' : '')));
+      option.appendChild(summaryNode('span', c.item, blocked ? ' · bloqué : blessure' : ''));
       option.disabled = blocked;
       box.appendChild(option);
     });
@@ -890,6 +898,7 @@
     var head = el('h2', 'card-title', DAY_NAMES[d] + ' ' + Number(date.slice(8)) + '/' + date.slice(5, 7));
     head.appendChild(el('span', 'meta mw-total', items.length
       ? fmt(sum.minutes) + (sum.load ? ' · charge ' + Math.round(sum.load) : '') : 'Repos'));
+    if (sum.load && root.Charts) root.Charts.mark(head, 'charge', sum.load);
     card.appendChild(head);
 
     card.addEventListener('dragover', function (e) {
