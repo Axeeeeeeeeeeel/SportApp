@@ -4,6 +4,7 @@
 
   var App = root.App, Store = root.Store;
   var TAILLE = 192; // côté en pixels de la photo enregistrée
+  var tentatives = {}; // une seule reprise automatique par identifiants
   var message = '';
 
   function texte(v) { return typeof v === 'string' ? v.trim() : ''; }
@@ -16,6 +17,11 @@
   function identite() {
     var p = Store.get().profile;
     return { firstName: texte(p.firstName), lastName: texte(p.lastName), photo: photoValide(p.photo) };
+  }
+
+  function cle() {
+    var i = Store.get().intervals;
+    return texte(i.apiKey) ? texte(i.athleteId) + '|' + texte(i.apiKey) : '';
   }
 
   // Avec la synchronisation, le nom et la photo sont ceux de la personne connectée : rien sans connexion.
@@ -36,19 +42,37 @@
     var box = root.document.getElementById('identity');
     if (!box) return;
     var moi = connecte() ? identite() : { firstName: '', lastName: '', photo: '' };
-    // Strava connecté : son nom et sa photo ; la saisie manuelle reste en réserve.
-    var strava = root.StravaData && root.StravaData.identity();
-    if (strava) {
-      var mots = strava.name.split(' ');
-      moi = { firstName: strava.name ? mots[0] : moi.firstName, lastName: strava.name ? mots.slice(1).join(' ') : moi.lastName,
-        photo: strava.photo || moi.photo };
-    }
     var nom = (moi.firstName + ' ' + moi.lastName).trim();
     box.textContent = '';
     box.hidden = !nom && !moi.photo;
     if (box.hidden) return;
     box.appendChild(avatar(moi, 'avatar'));
     if (nom) box.appendChild(App.el('span', 'identity-name', nom));
+  }
+
+  // Reprend d'intervals.icu ; les champs absents là-bas ne sont pas effacés ici.
+  function reprendre(automatique) {
+    var demande = cle();
+    if (!demande) return;
+    var client;
+    try { client = root.Intervals.create(Store.get().intervals); } catch (e) { return; }
+    if (!client.identity) return;
+    client.identity().then(function (r) {
+      if (demande !== cle()) return; // déconnecté entre-temps
+      var moi = identite();
+      if (automatique && (moi.firstName || moi.lastName || moi.photo)) return;
+      var recu = { firstName: texte(r.firstName), lastName: texte(r.lastName), photo: photoValide(r.photoUrl) };
+      if (!recu.firstName && !recu.lastName && !recu.photo) {
+        if (!automatique) { message = 'Aucun nom ni photo sur intervals.icu.'; App.refresh(); }
+        return;
+      }
+      message = automatique ? '' : 'Repris d’intervals.icu.';
+      Store.update(function (s) {
+        Object.keys(recu).forEach(function (k) { if (recu[k]) s.profile[k] = recu[k]; });
+      });
+    }, function (e) {
+      if (!automatique) { message = e && e.message || 'Lecture impossible.'; App.refresh(); }
+    });
   }
 
   // Recadre au centre et réduit, pour tenir dans le stockage du navigateur.
@@ -129,13 +153,13 @@
     card.appendChild(ligne);
 
     var actions = App.el('div', 'row');
+    if (cle()) actions.appendChild(bouton('moi-importer', 'Reprendre depuis intervals.icu', function () { reprendre(false); }));
     if (moi.photo) {
       actions.appendChild(bouton('moi-retirer', 'Retirer la photo', function () {
         Store.update(function (s) { s.profile.photo = ''; });
       }));
     }
     card.appendChild(actions);
-    if (root.StravaData && root.StravaData.identity()) card.appendChild(App.el('p', 'meta', 'Strava est connecté : l’en-tête affiche son nom et sa photo.'));
     if (message) card.appendChild(App.el('p', 'meta', message));
     return card;
   }
@@ -144,6 +168,10 @@
 
   App.onRefresh = function () {
     entete();
+    var k = cle(), moi = identite();
+    if (connecte() && k && !tentatives[k] && !moi.firstName && !moi.lastName && !moi.photo) {
+      tentatives[k] = true;
+      reprendre(true);
+    }
   };
-
 })(typeof window !== 'undefined' ? window : globalThis);

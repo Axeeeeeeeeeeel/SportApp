@@ -39,15 +39,15 @@
   function renderStatus(data) {
     var box = el('div', 'row hist-status');
     if (data.status === 'off') {
-      box.appendChild(el('p', 'meta', 'Seules tes cases cochées sont comptées. Connecte Strava (onglet Activités) pour reprendre tes séances faites.'));
+      box.appendChild(el('p', 'meta', 'Seules tes cases cochées sont comptées. Relie intervals.icu pour reprendre tes séances faites.'));
       var link = el('a', '', 'Aller à l’onglet Suivi');
       link.href = '#suivi';
       box.appendChild(link);
       return box;
     }
-    var text = data.status === 'loading' ? 'Lecture des activités Strava…'
+    var text = data.status === 'loading' ? 'Lecture des activités intervals.icu…'
       : data.status === 'error' ? data.error
-        : 'Activités reprises de Strava. Powered by Strava';
+        : 'Activités reprises d’intervals.icu.';
     var msg = el('p', data.status === 'error' ? 'warn' : 'meta', text);
     msg.setAttribute('role', data.status === 'error' ? 'alert' : 'status');
     box.appendChild(msg);
@@ -57,6 +57,9 @@
     });
     again.disabled = data.status === 'loading';
     box.appendChild(again);
+    if (data.hidden) {
+      box.appendChild(el('p', 'warn', TrainingLog.hiddenText(data.hidden)));
+    }
     return box;
   }
 

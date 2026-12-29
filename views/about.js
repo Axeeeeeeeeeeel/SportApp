@@ -69,7 +69,7 @@
         'Volume prévu au-dessus de l\'objectif de plus de ' + percent(l.overRatio) + ' et de plus de ' + l.overMinutes + ' min.',
         'Volume prévu inférieur à l\'objectif de plus de ' + l.underMinutes + ' min.',
         'Course à pied prévue supérieure de plus de ' + percent(l.runRatio) + ' et d\'au moins ' + l.runMinutes +
-          ' min à la moyenne des 4 semaines précédentes (au moins ' + l.runWeeks + ' semaines connues). Pour une semaine finie, on prend le réalisé Strava ; sinon le prévu enregistré.'
+          ' min à la moyenne des 4 semaines précédentes (au moins ' + l.runWeeks + ' semaines connues). Pour une semaine finie, on prend le réalisé d\'intervals.icu ; sinon le prévu enregistré.'
       ] },
       { limits: [
         'Ces seuils sont des repères de prudence choisis pour l\'application. Ils ne sont pas validés scientifiquement et ne prédisent pas une blessure.',
@@ -155,10 +155,11 @@
           'Cibles du fichier FIT : puissance (FTP) à vélo, allure (10 km) en course ; à défaut la FC seuil ; sinon effort libre.'
         ] },
         { limits: [
-          'Le fichier FIT n\'a été essayé ni sur un appareil, ni avec le décodeur officiel Garmin : vérifie la séance avant de partir.',
+          'Le fichier FIT n\'a été essayé ni sur un appareil, ni dans intervals.icu, ni avec le décodeur officiel Garmin : vérifie la séance avant de partir.',
           'La zone 1 n\'a pas de vraie borne basse.',
           'L\'import direct sur le BiNavi Air n\'est pas confirmé : au besoin, recopie la fiche dans l\'application iGPSPORT.',
-          'Strava n\'accepte pas les séances prévues et Coros ne documente pas d\'import de fichier : recopie la fiche dans l\'application Coros.'
+          'Coros ne documente pas d\'import de fichier de séance : le chemin proposé passe par le calendrier intervals.icu, avec l\'envoi vers Coros activé.',
+          'L\'application n\'écrit rien sur ton compte intervals.icu : tu importes le fichier toi-même.'
         ] }
       ]),
 
@@ -225,7 +226,7 @@
       ]),
 
       section('realise', 'Prévu contre réalisé', [
-        'Avec Strava, les activités sont rapprochées des séances prévues par jour et par sport. La durée d\'une activité est son temps en mouvement (à défaut le temps écoulé).',
+        'Avec intervals.icu, les activités sont rapprochées des séances prévues par jour et par sport. La durée d\'une activité est son temps en mouvement (à défaut le temps écoulé).',
         { list: [
           'Une activité sert au plus une fois ; les plus longues sont rapprochées en premier.',
           '« Fait » à partir de 60 % de la durée prévue, « partiel » en dessous. Une sortie enregistrée en plusieurs morceaux est additionnée.',
@@ -236,14 +237,14 @@
           'Historique : écart = (réalisé − prévu) / prévu, pour les semaines terminées seulement.'
         ] },
         { limits: [
-          'Le type d\'activité choisi dans Strava décide du sport : une erreur dans Strava se retrouve ici.',
+          'Certaines activités peuvent être indisponibles dans intervals.icu (c\'est signalé) : synchronise ta montre ou ton compteur (Coros, iGPSPORT) directement avec intervals.icu. Les courbes peuvent ne pas les inclure.',
+          'Deux enregistrements qui se chevauchent de plus de la moitié sont comptés une fois. La forme et la fatigue calculées par intervals.icu peuvent compter les deux : supprime le doublon là-bas.',
           'Seules la date, le sport et la durée comptent : une séance faite à la mauvaise intensité est quand même « faite ».'
         ] }
       ]),
 
       section('forme', 'Forme, fatigue et charge (onglet Suivi)', [
-        'Forme (CTL, moyenne sur 42 jours), fatigue (ATL, sur 7 jours) et charge sont des estimations de l\'application à partir de tes activités Strava, pas des valeurs fournies par Strava. La fraîcheur est TSB = CTL − ATL.',
-        'Charge d\'une activité (100 = une heure au seuil) : avec capteur de puissance et FTP, heures × (puissance pondérée / FTP)² × 100 ; sinon avec fréquence cardiaque et FC seuil, la même formule sur la FC moyenne ; sinon le score d\'effort relatif de Strava ; sinon 50 par heure.',
+        'La forme (CTL, moyenne longue de ta charge) et la fatigue (ATL, moyenne courte) viennent d\'intervals.icu : l\'application ne les recalcule pas. La fraîcheur est calculée ici : TSB = CTL − ATL.',
         { table: [
           ['Fraîcheur (TSB)', 'Lecture affichée'],
           ['moins de −30', 'Grosse fatigue'],
@@ -254,36 +255,37 @@
         ] },
         { list: [
           'Une remarque s\'ajoute si la CTL a gagné plus de 8 points en 7 jours.',
-          'Courbes : 90 derniers jours, après 90 jours de mise en route. Charge hebdomadaire : somme des charges estimées sur 12 semaines.',
+          'Courbes : 90 derniers jours. Charge hebdomadaire : somme des charges intervals.icu sur 12 semaines.',
           'Répartition par sport : part du temps sur les 6 dernières semaines.',
-          'Puissance : meilleurs efforts des 90 derniers jours, calculés sur les séries des sorties avec capteur de puissance.',
-          'La FTP saisie dans ton Profil passe avant celle de Strava ; la FC seuil et l\'allure 10 km se saisissent.',
+          'Courbes de puissance (vélo) et d\'allure (course) des 90 derniers jours, fournies par intervals.icu.',
+          'Détail d\'une activité : ses courbes ne sont lues qu\'à l\'ouverture ; une même lecture n\'est pas redemandée avant 10 minutes.',
+          'Import du profil : FTP et FC seuil des réglages intervals.icu ; allure 10 km tirée de la courbe d\'allure des 90 derniers jours (interpolée entre deux points à 500 m au plus de 10 km), à défaut l\'allure seuil, jamais cochée d\'office.',
           'L\'exemple proposé sans compte utilise des données inventées (moyennes exponentielles sur 42 et 7 jours).'
         ] },
         { limits: [
           'Les seuils de fraîcheur sont des repères courants simplifiés, pas un diagnostic.',
-          'La charge mélange trois méthodes selon les capteurs : compare surtout des périodes où tu as les mêmes.',
-          'Sommeil, variabilité cardiaque et fréquence au repos ne sont plus suivis : Strava ne les fournit pas.'
+          'La charge dépend des zones réglées sur intervals.icu et des capteurs utilisés.',
+          'La lecture de la courbe d\'allure repose sur une interprétation supposée du format renvoyé par intervals.icu.'
         ] }
       ]),
 
       section('records', 'Records (onglet Suivi)', [
-        'Avec Strava, les meilleurs efforts sont calculés par l\'application sur 42 jours, 90 jours et 1 an.',
+        'Avec intervals.icu, les meilleurs efforts sont lus dans ses courbes de puissance (vélo) et d\'allure (course) sur 42 jours, 90 jours et 1 an.',
         { list: [
-          'Puissance : meilleure moyenne sur la durée, arrêts comptés à 0 W ; sorties avec capteur de puissance uniquement.',
-          'Temps de course : les « meilleurs efforts » que Strava relève dans chaque course à pied.',
+          'Puissance : premier point de la courbe au moins aussi long que la durée, à 10 % près.',
+          'Temps de course : point exact, sinon interpolation entre deux points à 5 % près de la distance.',
           '« Sur 90 jours, par rapport à 1 an » : rapport des puissances à vélo, des vitesses à pied.',
           'Sans compte, tu notes tes records à la main (30 à 2500 W ; allure de 1:50 à 15:00 /km). Le record est la meilleure valeur saisie, datée.'
         ] },
         { limits: [
-          'Le calcul lit les activités une par une, dans la limite de 100 appels Strava par quart d\'heure : la première fois, il peut durer plusieurs quarts d\'heure, application ouverte.',
-          'Les résultats sont gardés 7 jours au plus puis recalculés. Un record saisi à la main n\'est pas vérifié.'
+          'La lecture de la courbe d\'allure repose sur une interprétation supposée (distance en mètres, meilleur temps en secondes), non précisée par intervals.icu.',
+          'Une courbe ne reflète que les activités transmises à intervals.icu, et un record saisi à la main n\'est pas vérifié.'
         ] }
       ]),
 
       section('bilan', 'Bilan de la semaine (onglet Suivi)', [
         'Le prévu est la liste des séances enregistrées pour la semaine. Une séance est faite ou partielle selon le rapprochement décrit dans « Prévu contre réalisé », ou faite si sa case est cochée. Passée sans trace, elle est « non faite » (« non cochée » sans compte).',
-        'La charge est la charge estimée quand Strava est connecté ; sinon on compare la durée réalisée. L\'habitude est la moyenne des semaines non vides parmi les 4 précédentes (3 au minimum). La semaine est comparée à cette habitude.',
+        'La charge est celle d\'intervals.icu avec un compte relié ; sinon on compare la durée réalisée. L\'habitude est la moyenne des semaines non vides parmi les 4 précédentes (3 au minimum). La semaine est comparée à cette habitude.',
         'Un seul conseil s\'affiche, le premier de cette liste qui s\'applique (aucun pour une semaine à venir ou vide) :',
         { list: [
           'plus de 130 % de l\'habitude ;',
@@ -306,8 +308,9 @@
           ['Charge, temps, distance, dénivelé', 'somme des activités'],
           ['Puissance moyenne et pondérée (vélo)', 'moyenne des activités, pondérée par leur temps en mouvement (à défaut leur durée)'],
           ['Allure moyenne (course et trail)', 'temps en mouvement total / distance totale'],
-          ['CTL, ATL, TSB (estimations)', 'dernière valeur connue'],
-          ['Courbe de puissance', 'meilleurs efforts de la période, calculés depuis Strava'],
+          ['CTL, ATL, TSB, poids', 'dernière valeur connue'],
+          ['Sommeil, FC de repos, VFC', 'moyenne des jours renseignés'],
+          ['Courbe de puissance', 'records de la période fournis par intervals.icu'],
           ['Prévu contre réalisé', 'réalisé / prévu, sur les semaines terminées qui avaient un prévu']
         ] },
         { list: [
@@ -318,6 +321,7 @@
         { limits: [
           'En hebdomadaire, le graphique couvre des semaines entières (13 pour 90 jours) : il ne recoupe pas exactement la période du chiffre.',
           'La puissance moyenne et l\'allure mélangent des séances d\'intensités et de dénivelés différents : ce n\'est pas un indicateur de progrès à lui seul.',
+          'Poids, sommeil, FC de repos et VFC n\'apparaissent que s\'ils sont renseignés sur intervals.icu.',
           'La « puissance pondérée » est la moyenne des puissances pondérées de chaque activité, pas une puissance normalisée de toute la période. L\'allure n\'est pas corrigée du dénivelé.',
           'Sans compte relié, les widgets marqués « exemple » montrent des données inventées.'
         ] }
@@ -332,16 +336,16 @@
         'La durée d\'un effort en mètres est celle décrite dans « Vitesse ».',
         'La charge affichée sur un jour est la somme de ses séances, sans le renfo.',
         { limits: [
-          'C\'est une estimation faite sur le prévu, pas la charge mesurée par tes capteurs ni celle de Strava.',
+          'C\'est une estimation faite sur le prévu, pas la charge mesurée par tes capteurs ni celle d\'intervals.icu.',
           'Elle ignore le dénivelé, la chaleur, la technique et ta forme du jour, et représente mal les sprints très courts.'
         ] }
       ]),
 
       section('donnees', 'Tes données', [
         { list: [
-          'Réglages, profil, séances et semaines sont enregistrés dans le stockage local de ce navigateur, en clair.',
-          'Les données Strava (activités, profil, meilleurs efforts) sont gardées dans ce navigateur 7 jours au plus, effacées à la déconnexion, et ne vont ni dans la sauvegarde ni dans la synchronisation.',
-          'L\'application ne fait que lire Strava : elle ne modifie rien sur ton compte. Les analyses ne concernent que toi. Powered by Strava.'
+          'Réglages, profil, séances, semaines et clé API sont enregistrés dans le stockage local de ce navigateur, en clair.',
+          'Les activités lues sur intervals.icu restent en mémoire et ne sont pas enregistrées.',
+          'L\'application ne fait que lire intervals.icu : elle ne modifie rien sur ton compte.'
         ] }
       ])
     ];

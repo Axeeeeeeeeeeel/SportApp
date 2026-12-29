@@ -1,5 +1,5 @@
 /* Sous-onglet « Activités » de Semaine : le réalisé, du plus récent au plus ancien, 10 par page.
-   Activités Strava (strava-data.js) et séances cochées à la main, sans doublon. Aussi : la carte « Profil Strava ».
+   Sources : activités intervals.icu et séances cochées à la main (sans doublon).
    Les fonctions pures sont testées (module.exports). */
 (function (root) {
   'use strict';
@@ -9,11 +9,10 @@
   var SPORTS = { velo: 'Vélo', trail: 'Trail', renfo: 'Renfo', autre: 'Autre' };
 
   var page = 1;
-  var years = 1;       // profondeur lue
-  var open = '';       // activité dont le détail est ouvert
-  var details = {};    // détail et séries : en mémoire seulement
-  var confirmOff = false;
-  var KEEP = 3600000;
+  var months = 3;     // profondeur lue : seulement ce qui est affiché, puis par tranches de 3 mois
+  var open = '';      // activité dont le détail est ouvert
+  var details = {};   // séries lues à l'ouverture, en mémoire seulement
+  var identity = '';
 
   function isObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
   function list(v) { return Array.isArray(v) ? v : []; }
@@ -38,7 +37,7 @@
         minutes: num(a.minutes), distance: num(a.distance), elevation: num(a.elevation), load: num(a.load),
         manual: false
       };
-      if (a.stravaId) { item.stravaId = a.stravaId; item.device = a.device || ''; }
+      if (a.id) { item.id = a.id; item.details = a.details || {}; }
       return item;
     });
     Object.keys(history).forEach(function (monday) {
@@ -90,7 +89,7 @@
       return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60 < 10 ? '0' : '') + m % 60;
     }
     function round(unit) { return function (v) { return Math.round(v) + ' ' + unit; }; }
-    // Strava compte la cadence à pied par jambe.
+    // Cadence à pied supposée comptée par jambe.
     var cadence = sport === 'trail' ? function (v) { return Math.round(v * 2) + ' pas/min'; } : round('tr/min');
     add('Temps en mouvement', a.moving_time, time);
     add('Temps total', a.elapsed_time, time);
@@ -101,7 +100,7 @@
     add('FC moyenne', a.average_heartrate, round('bpm'));
     add('FC max', a.max_heartrate, round('bpm'));
     add('Puissance moyenne', a.average_watts, round('W'));
-    add('Puissance normalisée (Strava)', a.weighted_average_watts, round('W'));
+    add('Puissance pondérée', a.weighted_average_watts, round('W'));
     add('Puissance max', a.max_watts, round('W'));
     add('Cadence moyenne', a.average_cadence, cadence);
     add('Travail', a.kilojoules, round('kJ'));
@@ -121,8 +120,7 @@
     return out;
   }
 
-  var api = { timeline: timeline, pageNumbers: pageNumbers, PAGE: PAGE,
-    curve: curve, stats: stats };
+  var api = { timeline: timeline, pageNumbers: pageNumbers, PAGE: PAGE, curve: curve, stats: stats };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (!root.App) return;
 
@@ -149,103 +147,6 @@
       { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   }
 
-  /* ---------- Strava ---------- */
-
-  function data() { return root.StravaData; }
-
-  function redraw() { if (root.location.hash === '#' + VIEW) root.App.refresh(); }
-
-  function openDetail(id) {
-    open = open === id ? '' : id;
-    var known = details[id];
-    if (!open || (known && Date.now() - known.at < KEEP)) return root.App.refresh();
-    details[id] = { loading: true, at: Date.now() };
-    root.App.refresh();
-    data().ask({ action: 'detail', id: id }, 2).then(function (r) {
-      details[id] = { at: Date.now(), activity: isObject(r.activity) ? r.activity : {}, streams: isObject(r.streams) ? r.streams : {} };
-    }, function (e) {
-      details[id] = { at: 0, error: e.message || 'Strava n’est plus connecté.' };
-    }).then(redraw);
-  }
-
-  // Bornes d'une zone ; Strava note -1 « et au-delà ».
-  function zoneText(z, i, unit) {
-    return 'Z' + (i + 1) + ' : ' + (z.max < 0 ? z.min + ' ' + unit + ' et plus' : z.min + ' à ' + z.max + ' ' + unit);
-  }
-
-  // Carte ajoutée par views/profile.js.
-  function profileCard(container) {
-    if (!data() || data().connection().state !== 'on') return;
-    var box = el('section', 'card act-profile');
-    box.appendChild(el('h2', 'card-title', 'Profil Strava'));
-    container.appendChild(box);
-    var answer = data().profile(), p = answer.data;
-    if (answer.error) {
-      box.appendChild(el('p', 'warn', answer.error));
-      box.appendChild(button('act-profile-retry', 'Réessayer', 'btn', function () { data().reload(); root.App.refresh(); }));
-    }
-    if (!p) {
-      if (!answer.error) box.appendChild(el('p', 'meta', 'Lecture du profil…'));
-      return;
-    }
-    var head = el('div', 'act-who');
-    if (typeof p.photo === 'string' && p.photo.indexOf('https://') === 0) {
-      var img = el('img');
-      img.referrerPolicy = 'no-referrer';
-      img.src = p.photo;
-      img.alt = '';
-      head.appendChild(img);
-    }
-    head.appendChild(el('strong', '', p.name || 'Athlète Strava'));
-    box.appendChild(head);
-    box.appendChild(el('p', '', num(p.ftp) ? 'FTP indiquée par Strava : ' + Math.round(p.ftp) + ' W' : 'Strava n’indique pas de FTP.'));
-    [['Zones de fréquence cardiaque', p.heartRate, 'bpm'], ['Zones de puissance', p.power, 'W']].forEach(function (z) {
-      if (!list(z[1]).length) return;
-      box.appendChild(el('h3', '', z[0]));
-      var ul = el('ul');
-      list(z[1]).forEach(function (bounds, i) { ul.appendChild(el('li', '', zoneText(bounds, i, z[2]))); });
-      box.appendChild(ul);
-    });
-    if (!p.full) box.appendChild(el('p', 'meta', 'Zones non autorisées : déconnecte puis reconnecte Strava en laissant la case du profil cochée.'));
-    box.appendChild(el('p', 'meta', 'La FTP saisie dans « Mon profil » passe avant celle de Strava.'));
-    box.appendChild(el('p', 'act-powered', 'Powered by Strava'));
-  }
-
-  function stravaBar(container, link) {
-    var box = el('section', 'card act-strava');
-    function add(node) { box.appendChild(node); return node; }
-    if (link.note) add(el('p', 'warn', link.note));
-    if (link.error) add(el('p', 'warn', link.error)).setAttribute('role', 'alert');
-    if (link.state === 'account') {
-      add(el('p', 'meta', 'Strava : connecte d’abord ton compte dans Paramètres → Compte.'));
-    } else if (link.state === 'site') {
-      add(el('p', 'meta', 'Strava fonctionne depuis ' + data().SITE + '/SportApp/ seulement.'));
-    } else if (link.state === 'loading' || link.busy) {
-      add(el('p', 'meta', 'Lecture de Strava…')).setAttribute('role', 'status');
-    } else if (link.state === 'off') {
-      add(button('act-strava-connect', 'Connecter Strava', 'btn primary act-connect', function () { data().connect(); }));
-    } else {
-      if (link.state === 'on') add(el('p', '', 'Strava connecté' + (link.name ? ' : ' + link.name : '') + '.'));
-      var row = add(el('div', 'row'));
-      row.appendChild(button('act-strava-reload', 'Actualiser', 'btn', function () { data().reload(); root.App.refresh(); }));
-      row.appendChild(button('act-strava-off', confirmOff ? 'Confirmer la déconnexion' : 'Déconnecter Strava', 'btn danger', function () {
-        if (!confirmOff) { confirmOff = true; return root.App.refresh(); }
-        confirmOff = false;
-        details = {};
-        data().disconnect();
-      }));
-    }
-    container.appendChild(box);
-  }
-
-  function stravaLink(id) {
-    var a = el('a', 'act-view-strava', 'View on Strava');
-    a.href = 'https://www.strava.com/activities/' + id;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    return a;
-  }
-
   var CHARTS = [
     ['heartrate', 'Fréquence cardiaque', 'bpm', 1], ['watts', 'Puissance', 'W', 1], ['cadence', 'Cadence', 'tr/min', 1],
     ['altitude', 'Altitude', 'm', 1], ['velocity_smooth', 'Vitesse', 'km/h', 3.6]
@@ -270,19 +171,36 @@
     return figure;
   }
 
+  function openDetail(id) {
+    open = open === id ? '' : id;
+    var known = details[id];
+    if (!open || (known && !known.error)) return root.App.refresh();
+    var entry = details[id] = { loading: true, streams: {}, error: '' };
+    function fail(e) { entry.error = e && e.message || 'Lecture d’intervals.icu impossible.'; }
+    function done() { entry.loading = false; if (root.location.hash === '#' + VIEW) root.App.refresh(); }
+    try {
+      root.Intervals.create(root.Store.get().intervals).streams(id).then(function (s) { entry.streams = s; }, fail).then(done);
+    } catch (e) {
+      fail(e);
+      entry.loading = false;
+    }
+    root.App.refresh();
+  }
+
   function detail(item) {
     var box = el('div', 'act-detail');
-    var d = details[item.stravaId];
-    if (!d || d.loading) { box.appendChild(el('p', 'meta', 'Lecture du détail…')); return box; }
-    if (d.error) { box.appendChild(el('p', 'warn', d.error)); return box; }
     var grid = el('dl', 'act-stats');
-    stats(d.activity, item.sport).forEach(function (row) {
+    stats(item.details, item.sport).forEach(function (row) {
       var cell = el('div');
       cell.appendChild(el('dt', 'stat-label', row[0]));
       cell.appendChild(el('dd', '', row[1]));
       grid.appendChild(cell);
     });
     box.appendChild(grid);
+    var d = details[item.id];
+    if (!d || d.loading) { box.appendChild(el('p', 'meta', 'Lecture des courbes…')); return box; }
+    if (d.error) { box.appendChild(el('p', 'warn', d.error)); return box; }
+    var drawn = 0;
     CHARTS.forEach(function (c) {
       var values = list(d.streams[c[0]]).map(function (v) { return typeof v === 'number' ? v * c[3] : null; });
       var unit = c[2];
@@ -291,12 +209,11 @@
         unit = 'pas/min';
       }
       var figure = chart(c[1], unit, values);
-      if (figure) box.appendChild(figure);
+      if (figure) { box.appendChild(figure); drawn++; }
     });
     var time = list(d.streams.time);
-    if (time.length > 1) box.appendChild(el('p', 'meta', 'Axe horizontal : le temps, de 0 à ' + Math.round(time[time.length - 1] / 60) + ' min.'));
-    var device = typeof d.activity.device_name === 'string' ? d.activity.device_name : '';
-    if (/garmin/i.test(device)) box.appendChild(el('p', 'meta', 'Données enregistrées par ' + device + '.'));
+    if (!drawn) box.appendChild(el('p', 'meta', 'Pas de courbe pour cette activité.'));
+    else if (time.length > 1) box.appendChild(el('p', 'meta', 'Axe horizontal : le temps, de 0 à ' + Math.round(time[time.length - 1] / 60) + ' min.'));
     return box;
   }
 
@@ -312,17 +229,13 @@
     if (item.minutes) facts.push((item.manual ? 'Durée prévue ' : 'Durée ') + root.App.formatMinutes(item.minutes));
     if (item.distance) facts.push((Math.round(item.distance / 100) / 10).toString().replace('.', ',') + ' km');
     if (item.elevation) facts.push('D+ ' + Math.round(item.elevation) + ' m');
-    if (item.load) facts.push('Charge estimée ' + Math.round(item.load));
+    if (item.load) facts.push('Charge ' + Math.round(item.load));
     if (facts.length) box.appendChild(el('p', 'act-facts', facts.join(' · ')));
-    if (item.stravaId) {
-      var shownOpen = open === item.stravaId;
-      var row = el('div', 'row act-strava-row');
-      var more = button('act-open-' + item.stravaId, shownOpen ? 'Fermer le détail' : 'Voir le détail', 'btn', function () { openDetail(item.stravaId); });
+    if (item.id) {
+      var shownOpen = open === item.id;
+      var more = button('act-open-' + item.id, shownOpen ? 'Fermer le détail' : 'Voir le détail', 'btn', function () { openDetail(item.id); });
       more.setAttribute('aria-expanded', String(shownOpen));
-      row.appendChild(more);
-      row.appendChild(stravaLink(item.stravaId));
-      box.appendChild(row);
-      if (/garmin/i.test(item.device)) box.appendChild(el('p', 'meta', item.device));
+      box.appendChild(more);
       if (shownOpen) box.appendChild(detail(item));
     }
     return box;
@@ -355,43 +268,71 @@
   function render(container) {
     if (root.WeekPlan) root.WeekPlan.record();
     var now = today();
-    var log = root.TrainingLog.activities(addDays(now, -365 * years), now);
-    var link = data().connection();
-    stravaBar(container, link);
-    if (log.status === 'error' && log.error !== link.error) container.appendChild(el('p', 'warn', log.error));
+    var creds = root.Store.get().intervals || {};
+    var signature = String(creds.athleteId || '') + '|' + String(creds.apiKey || '');
+    if (signature !== identity) { identity = signature; page = 1; months = 3; open = ''; details = {}; }
+    var data = root.TrainingLog.activities(addDays(now, -30 * months), now);
 
-    var items = timeline({ history: root.Store.get().history, activities: log.list, today: now });
+    if (data.status === 'off') {
+      var intro = el('p', 'meta', 'Seules tes séances cochées à la main apparaissent. ');
+      var link = el('a', '', 'Connecter intervals.icu');
+      link.href = '#suivi';
+      intro.appendChild(link);
+      container.appendChild(intro);
+    } else if (data.status === 'loading') {
+      var wait = el('p', 'meta', 'Lecture des activités intervals.icu…');
+      wait.setAttribute('role', 'status');
+      container.appendChild(wait);
+    } else {
+      if (data.status === 'error') {
+        var warn = el('p', 'warn', data.error);
+        warn.setAttribute('role', 'alert');
+        container.appendChild(warn);
+      }
+      if (data.hidden) container.appendChild(el('p', 'warn', root.TrainingLog.hiddenText(data.hidden)));
+      if (data.duplicates) {
+        container.appendChild(el('p', 'meta', data.duplicates + ' doublon(s) compté(s) une seule fois ici. Supprime-les dans intervals.icu : sa forme et sa fatigue peuvent les compter deux fois.'));
+      }
+      container.appendChild(button('act-reload', 'Actualiser', 'btn', function () {
+        root.TrainingLog.reload();
+        details = {};
+        open = '';
+        root.App.refresh();
+      }));
+    }
+
+    var items = timeline({ history: root.Store.get().history, activities: data.list, today: now });
     var count = Math.max(Math.ceil(items.length / PAGE), 1);
     // Pendant une lecture la liste est partielle : la page demandée est gardée pour l'arrivée.
     var shown = Math.min(page, count);
-    if (log.status !== 'loading') page = shown;
+    if (data.status !== 'loading') page = shown;
 
-    if (!items.length && log.status !== 'loading') {
+    if (!items.length && data.status !== 'loading') {
       var empty = el('section', 'card');
       empty.appendChild(el('h2', 'card-title', 'Aucune activité pour l’instant'));
-      empty.appendChild(el('p', '', log.status === 'off'
-        ? 'Coche tes séances faites dans l’onglet Semaine, ou connecte Strava pour retrouver tes activités.'
+      empty.appendChild(el('p', '', data.status === 'off'
+        ? 'Coche tes séances faites dans l’onglet Semaine, ou connecte intervals.icu pour retrouver tes activités.'
         : 'Rien sur la période lue.'));
+      if (data.status === 'off') {
+        var connect = el('a', 'btn primary', 'Connecter intervals.icu');
+        connect.href = '#suivi';
+        empty.appendChild(connect);
+      }
       container.appendChild(empty);
     } else {
       items.slice((shown - 1) * PAGE, shown * PAGE).forEach(function (item) { container.appendChild(card(item)); });
       if (count > 1) container.appendChild(pager(count));
     }
 
-    if (log.list.length) container.appendChild(el('p', 'act-powered', 'Powered by Strava'));
-
-    if (log.status === 'ready') {
-      var older = el('p', 'meta', 'Activités lues sur ' + (years > 1 ? years + ' ans. ' : '1 an. '));
-      older.appendChild(button('act-older', 'Charger une année de plus', 'btn', function () {
-        years++;
+    if (data.status === 'ready') {
+      var older = el('p', 'meta', 'Activités lues sur ' + (months >= 12 ? Math.floor(months / 12) + ' an(s) ' + (months % 12 ? 'et ' + months % 12 + ' mois' : '') : months + ' mois') + '. ');
+      older.appendChild(button('act-older', 'Charger 3 mois de plus', 'btn', function () {
+        months += 3;
         root.App.refresh();
       }));
       container.appendChild(older);
     }
   }
-
-  root.StravaUI = { profileCard: profileCard };
-  root.StravaData.returnFromStrava();
 
   root.App.registerView({ id: VIEW, title: 'Activités', parent: 'semaine', order: 1.2, render: render });
 })(typeof window !== 'undefined' ? window : globalThis);

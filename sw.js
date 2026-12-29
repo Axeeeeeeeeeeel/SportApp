@@ -1,5 +1,5 @@
 /* Usage hors ligne : le réseau d'abord (toujours la dernière version), le cache s'il ne répond pas.
-   Seuls les fichiers de l'application sont gardés : les appels à Supabase et à Strava ne passent pas par ici. */
+   Seuls les fichiers de l'application sont gardés : les appels à intervals.icu ne passent pas par ici. */
 'use strict';
 
 var CACHE = 'sportapp-fichiers-v1';
@@ -46,8 +46,7 @@ function answer(request) {
       });
     };
     var network = fetch(request, { cache: 'no-cache' }).then(function (response) {
-      // Pas d'adresse à paramètres (retour de Strava avec son code).
-      if (response.ok && request.url.indexOf('?') === -1) cache.put(request, response.clone()).catch(function () {});
+      if (response.ok) cache.put(request, response.clone()).catch(function () {});
       return response;
     });
     // Réseau trop lent : servir le cache, sinon attendre quand même le réseau.

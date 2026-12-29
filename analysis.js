@@ -45,24 +45,6 @@
     }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
   }
 
-  // Forme (moyenne sur 42 jours) et fatigue (7 jours) estimées à partir de la charge des activités.
-  // Une ligne par jour de `from` à `to` ; départ à la moyenne des 6 premières semaines.
-  function formFromActivities(activities, from, to) {
-    var first = toDay(from), last = toDay(to);
-    if (first === null || last === null || last < first) return [];
-    var loads = [];
-    for (var i = 0; i <= last - first; i++) loads.push(0);
-    eachActivity(activities, first, last, function (a, day) { loads[day - first] += positive(a.load); });
-    var seed = loads.slice(0, 42);
-    var ctl = seed.reduce(function (t, v) { return t + v; }, 0) / seed.length, atl = ctl;
-    var ctlGain = 1 - Math.exp(-1 / 42), atlGain = 1 - Math.exp(-1 / 7);
-    return loads.map(function (load, n) {
-      ctl += (load - ctl) * ctlGain;
-      atl += (load - atl) * atlGain;
-      return { date: toIso(first + n), ctl: round1(ctl), atl: round1(atl) };
-    });
-  }
-
   // Appelle fn(activité, jour, sport) pour chaque activité datée entre `from` et `to` compris.
   function eachActivity(activities, from, to, fn) {
     list(activities).forEach(function (a) {
@@ -216,7 +198,8 @@
       ctl += (d.load - ctl) * ctlGain;
       atl += (d.load - atl) * atlGain;
       var n = Math.abs(toDay(d.date) % 9);
-      return { date: d.date, ctl: round1(ctl), atl: round1(atl), };
+      return { date: d.date, ctl: round1(ctl), atl: round1(atl),
+        weight: round1(68 + n / 10), restingHR: 45 + n % 4, sleepSecs: 25200 + n * 600, hrv: 62 + n };
     });
 
     result.power = POWER.map(function (p) { return { secs: p[0], watts: p[1] }; });
@@ -226,7 +209,7 @@
 
   var Analysis = {
     addDays: addDays,
-    formSeries: formSeries, formFromActivities: formFromActivities,
+    formSeries: formSeries,
     weeklyLoad: weeklyLoad,
     sportSplit: sportSplit,
     freshness: freshness,

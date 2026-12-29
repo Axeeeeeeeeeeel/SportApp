@@ -29,7 +29,7 @@
     return found ? found[1] : '';
   }
 
-  /* ---------- Courbes de meilleurs efforts ---------- */
+  /* ---------- Courbes intervals.icu ---------- */
 
   // Puissance à une durée : premier point au moins aussi long, à 10 % près.
   function powerAt(points, secs) {
@@ -121,7 +121,7 @@
 
   function total(t) { return t.velo + t.trail + t.renfo; }
 
-  // Charge estimée si le compte est relié, sinon durée réalisée en minutes.
+  // Charge (intervals.icu) si le compte est relié, sinon durée réalisée en minutes.
   function volume(input, monday) {
     if (input.connected) {
       var end = addDays(monday, 6);

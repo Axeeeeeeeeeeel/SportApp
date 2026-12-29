@@ -1,5 +1,5 @@
 /* Sauvegarde et restauration : fonctions pures, testées par test-backup.js.
-   Ni clé d'accès ni donnée Strava n'entrent dans un fichier exporté ou dans la copie de secours. */
+   La clé API intervals.icu n'entre jamais dans un fichier exporté ni dans la copie de secours. */
 (function (root) {
   'use strict';
 
@@ -9,7 +9,7 @@
   var FORMAT = 1;
   var MAX_CHARS = 10 * 1000 * 1000;
   var LISTS = ['customBricks', 'renfoTemplates', 'workouts', 'widgets', 'races', 'strengthLog', 'records'];
-  var OBJECTS = ['settings', 'profile', 'week', 'preferences', 'customWeeks', 'history'];
+  var OBJECTS = ['settings', 'profile', 'week', 'intervals', 'preferences', 'customWeeks', 'history'];
   var BANNED = ['__proto__', 'constructor', 'prototype'];
 
   function isObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -21,7 +21,7 @@
     var out = {};
     Object.keys(value).forEach(function (k) {
       if (BANNED.indexOf(k) !== -1) return;
-      if (k !== 'intervals' && k !== 'apiKey') out[k] = clean(value[k]); // anciennes clés intervals.icu : jamais reprises
+      out[k] = k === 'apiKey' ? '' : clean(value[k]);
     });
     return out;
   }
@@ -100,6 +100,13 @@
     try { return JSON.parse(storage.getItem(key)); } catch (e) { return null; }
   }
 
+  // La clé de cet appareil reste, avec l'identifiant qui va avec.
+  function keepKey(data, current) {
+    var mine = current && current.intervals;
+    if (isObject(mine) && mine.apiKey) data.intervals = { athleteId: mine.athleteId || '', apiKey: mine.apiKey };
+    return data;
+  }
+
   // Met d'abord l'état actuel de côté ; sans cette copie, rien n'est écrasé.
   function restore(storage, data, current) {
     try {
@@ -108,7 +115,7 @@
       return { ok: false, error: 'Impossible de faire la copie de secours (stockage plein ou bloqué) : rien n\'a été modifié.' };
     }
     try {
-      storage.setItem(KEY, JSON.stringify(clean(data)));
+      storage.setItem(KEY, JSON.stringify(keepKey(clean(data), current)));
     } catch (e) {
       return { ok: false, error: 'Écriture impossible (stockage plein ou bloqué) : tes données n\'ont pas changé.' };
     }
@@ -118,7 +125,7 @@
   // Écriture sans copie de secours : réservée au remplacement d'une version que l'appareil n'a pas modifiée.
   function apply(storage, data, current) {
     try {
-      storage.setItem(KEY, JSON.stringify(clean(data)));
+      storage.setItem(KEY, JSON.stringify(keepKey(clean(data), current)));
       return true;
     } catch (e) { return false; }
   }

@@ -289,8 +289,8 @@
     var missing = warning(session.sport, profile || storedProfile());
     var suffix = missing ? ' ' + missing : '';
     var fit = session.sport === 'velo'
-      ? 'Strava n’accepte pas les séances prévues : l’envoi de ce fichier par l’app iGPSPORT vers le BiNavi Air n’est pas garanti (sinon recopie la fiche dans l’app).'
-      : 'Strava n’accepte pas les séances prévues et Coros n’en documente pas l’import : recopie plutôt la fiche dans l’app Coros.';
+      ? 'Importe-le dans ton calendrier intervals.icu ; pour le BiNavi Air, l’envoi de ce fichier par l’app iGPSPORT n’est pas garanti (sinon recopie la fiche dans l’app).'
+      : 'Importe-le dans ton calendrier intervals.icu avec l’envoi des séances prévues vers Coros activé : la montre le reçoit par ce chemin.';
     var sheet = session.sport === 'velo'
       ? 'Recopie ces étapes dans l’éditeur de séances de l’app iGPSPORT, puis envoie la séance au BiNavi Air.'
       : 'Recopie ces étapes dans l’éditeur de séances de l’app Coros, puis synchronise ta montre.';

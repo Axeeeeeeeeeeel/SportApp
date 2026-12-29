@@ -15,6 +15,7 @@
       customBricks: [],
       renfoTemplates: [],
       workouts: [],
+      intervals: { athleteId: '', apiKey: '' },
       widgets: [],     // « Suivi personnalisé »
       preferences: {}, // questionnaire « Personnalisation des séances »
       customWeeks: {}, // lundi -> semaine composée à la main (« Ma semaine »)
@@ -114,14 +115,8 @@
     try { root.localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* utilisable sans sauvegarde */ }
   }
 
-  // intervals.icu n'est plus utilisé : sa clé est effacée du navigateur.
-  var stored = readKey(KEY);
-  if (stored && stored.intervals) { delete state.intervals; save(); }
-  var oldest = readKey(OLD_KEY);
-  if (oldest && oldest.intervals) {
-    delete oldest.intervals;
-    try { root.localStorage.setItem(OLD_KEY, JSON.stringify(oldest)); } catch (e) { /* stockage bloqué */ }
-  }
+  // Ancien cache local d'un service retiré de l'application.
+  try { root.localStorage.removeItem('sportapp.strava'); } catch (e) { /* stockage bloqué */ }
 
   // À l'ouverture, on arrive toujours sur la semaine en cours.
   if (!state.weekStart) state.weekStart = mondayOf();

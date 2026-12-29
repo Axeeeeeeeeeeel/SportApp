@@ -900,7 +900,7 @@
     return card;
   }
 
-  // Suivi d'une séance de la version active ; verrouillée si Strava l'atteste.
+  // Suivi d'une séance de la version active ; verrouillée si intervals.icu l'atteste.
   function doneBox(ctx, it) {
     var key = ctx.keys[it.uid];
     var match = ctx.log[key];
@@ -920,7 +920,7 @@
     });
     label.appendChild(input);
     label.appendChild(el('span', '', match
-      ? (auto ? 'Fait' : 'Partiel') + ' · Strava · ' + fmt(match.minutes) : 'Fait'));
+      ? (auto ? 'Fait' : 'Partiel') + ' · intervals.icu · ' + fmt(match.minutes) : 'Fait'));
     return label;
   }
 
