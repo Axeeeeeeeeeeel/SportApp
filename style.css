@@ -241,3 +241,23 @@ details p { margin: 4px 0; white-space: pre-line; }
 .injury-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-left: 4px solid #d9730d; }
 .injury-banner p { margin: 0; min-width: 0; flex: 1 1 14em; overflow-wrap: anywhere; }
 header h1 .logo { vertical-align: middle; margin: -4px 10px 0 0; }
+
+/* Planning et Personnalisation : la semaine d'abord, le reste à côté (en dessous sur petit écran). */
+.plan-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.plan-main, .plan-side { min-width: 0; }
+.plan-main .weeknav { padding: 8px 12px; margin-bottom: 8px; }
+.plan-main .weeknav .card-title { margin-bottom: 6px; }
+.plan-side .stat-value { font-size: 1.25rem; }
+.plan-hint { display: block; width: 100%; margin: 0 0 8px; padding: 4px 10px; text-align: left; font-size: .85rem; color: #7a3000; background: #fff7ef; border-color: #f0c9a0; }
+.mine-banner p { margin: 0 0 6px; }
+.mine-banner a { display: block; margin-bottom: 8px; }
+
+@media (min-width: 1000px) {
+  body:has(.plan-layout) main, body:has(.plan-layout) .header-inner { max-width: 1760px; }
+  .plan-layout { grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: 16px; }
+  .plan-hint { display: none; }
+}
+@media (max-width: 480px) {
+  .plan-main .weeknav .row { gap: 6px; }
+  .plan-main .weeknav .btn { padding: 4px 8px; font-size: .85rem; }
+}

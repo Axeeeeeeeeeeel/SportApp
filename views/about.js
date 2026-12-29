@@ -111,12 +111,12 @@
       ]),
 
       section('masemaine', 'Personnalisation (semaine composée à la main)', [
-        'Tu composes ta version en déplaçant ou en ajoutant des copies des séances. Le planning n\'est jamais modifié.',
+        'Tu composes ta version en déplaçant ou en ajoutant des copies des séances. Il n\'y a qu\'une semaine : celle proposée tant que tu ne changes rien, ensuite la tienne.',
         { list: [
-          'Tant que « C\'est cette version que je suis » est coché, Suivi et Historique comptent ta version. La vue Semaine continue d\'afficher la proposition, avec un bandeau.',
+          'Dès que tu la changes, le planning, le tableau de bord, le suivi, l\'historique, le bilan et le calendrier reprennent ta version. « Revenir à la semaine proposée » l\'abandonne.',
           'Une séance restée à sa place garde sa case « Fait ».',
           'Totaux : durée de tout, charge estimée des séances (sans le renfo).',
-          'Les avertissements sont les mêmes que pour la proposition, plus un quand la charge dépasse de plus de 20 % celle du planning.'
+          'Les avertissements sont les mêmes que pour la proposition, plus un quand la charge dépasse de plus de 20 % celle de la semaine proposée.'
         ] },
         { limits: ['Ta version est faite de copies : changer un réglage ensuite ne la met pas à jour.'] }
       ]),

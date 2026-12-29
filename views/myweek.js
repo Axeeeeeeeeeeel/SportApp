@@ -1,6 +1,7 @@
 /* Sous-onglet « Personnalisation » (SPEC6) : composer sa semaine avec des copies des séances.
-   La semaine proposée n'est jamais modifiée. state.customWeeks[lundi] = { active, days: [7 tableaux] }.
-   Elle est lue par WeekPlan.proposed() (views/week.js) ; WeekPlan.record() reprend MyWeek.planned(lundi). */
+   Une seule semaine : la proposition tant que rien n'est changé, sinon state.customWeeks[lundi] = { active, days },
+   que le planning, le suivi, l'historique et le calendrier reprennent (MyWeek.followed / MyWeek.planned).
+   `active` ne sert plus que pour les semaines passées : un ancien brouillon non suivi n'y réécrit pas l'historique. */
 (function (root) {
   'use strict';
 
@@ -104,9 +105,10 @@
     var used = {}, keys = {};
     days.forEach(function (items, d) {
       items.forEach(function (it) {
-        var k = it.sport === 'renfo' ? 'renfo:' + d
-          : it.src && it.srcDay === d ? it.src
-            : it.workoutId ? 'perso:' + d + ':' + it.workoutId : 'mw:' + it.uid;
+        // Les renfos d'un jour forment un seul bloc (comme dans le planning) : une seule clé.
+        if (it.sport === 'renfo') { keys[it.uid] = 'renfo:' + d; return; }
+        var k = it.src && it.srcDay === d ? it.src
+          : it.workoutId ? 'perso:' + d + ':' + it.workoutId : 'mw:' + it.uid;
         if (used[k]) k = 'mw:' + it.uid;
         used[k] = true;
         keys[it.uid] = k;
@@ -119,8 +121,15 @@
   function sessionList(days, done) {
     var keys = doneKeys(days), list = [];
     days.forEach(function (items, d) {
+      var renfo = null;
       items.forEach(function (it) {
         var k = keys[it.uid];
+        if (it.sport === 'renfo') {
+          if (renfo) { renfo.minutes += it.duration; return; }
+          renfo = { id: k, day: d, sport: 'renfo', minutes: it.duration, flexible: false, manual: !!done && done[k] === true };
+          list.push(renfo);
+          return;
+        }
         list.push({ id: k, day: d, sport: it.sport, minutes: it.duration, flexible: false,
           manual: !!done && done[k] === true });
       });
@@ -179,7 +188,7 @@
       var base = totals(flatten(fromProposal(proposed, function () { return 'x'; }))).load;
       if (base > 0 && mine > base * (1 + LOAD_MARGIN)) {
         out.push('Charge estimée ' + Math.round(mine) + ' contre ' + Math.round(base) +
-          ' dans le planning : nettement plus dur, garde de la récupération.');
+          ' dans la semaine proposée : nettement plus dur, garde de la récupération.');
       }
     }
     return out;
@@ -425,11 +434,10 @@
   function undoComplete(ctx) {
     var days = withoutAdded(ctx.week.days, report.uids);
     // Aucune version avant le complément et rien d'autre changé : on revient à la proposition seule.
-    var untouched = report.before === JSON.stringify(days) && !ctx.week.active;
+    var untouched = report.before === JSON.stringify(days);
     report = null;
-    if (!untouched) return ctx.save(days, 'Complément annulé.');
-    status = 'Complément annulé.';
-    store().update(function (s) { delete s.customWeeks[ctx.monday]; });
+    if (untouched) return revert(ctx.monday, 'Complément annulé.');
+    ctx.save(days, 'Complément annulé.');
   }
 
   // ---------- Accès à l'état ----------
@@ -441,12 +449,38 @@
     return read(isObject(all) ? all[monday] : null);
   }
 
-  function planned(monday) {
+  // Les 7 jours de la version personnalisée qui fait foi, ou null (la proposition fait foi).
+  function followed(monday) {
     var mine = stored(monday);
-    if (!mine || !mine.active) return null;
+    return mine && (mine.active || monday >= store().mondayOf()) ? mine.days : null;
+  }
+
+  function planned(monday) {
+    var days = followed(monday);
+    if (!days) return null;
     var state = store().get();
     var week = monday === state.weekStart ? state.week : state.history[monday] && state.history[monday].week;
-    return sessionList(mine.days, week && week.done);
+    return sessionList(days, week && week.done);
+  }
+
+  // Modification faite depuis le planning : `fn(days)` change une copie de la version suivie.
+  function change(monday, fn, also) {
+    var days = followed(monday);
+    if (!days) return false;
+    var next = copy(days);
+    fn(next, newId);
+    store().update(function (s) {
+      s.customWeeks[monday] = { active: true, days: next };
+      if (also) also(s);
+    });
+    return true;
+  }
+
+  // Retour à la proposition du générateur.
+  function revert(monday, message) {
+    status = message || '';
+    report = null;
+    store().update(function (s) { if (isObject(s.customWeeks)) delete s.customWeeks[monday]; });
   }
 
   function proposal() {
@@ -460,10 +494,11 @@
   // Ce qui est affiché : la version enregistrée, sinon des copies de la proposition.
   function current(monday, proposed) {
     var mine = stored(monday);
-    if (mine) return mine;
+    var past = monday < store().mondayOf();
+    if (mine) return { active: mine.active || !past, days: mine.days };
     var n = 0;
     // uid stables d'un rendu à l'autre (focus, détails ouverts) ; newId() ne produit jamais cette forme.
-    return { active: false, days: fromProposal(proposed, function () { return 'p' + (++n); }) };
+    return { active: !past, days: fromProposal(proposed, function () { return 'p' + (++n); }) };
   }
 
   function write(monday, week, message) {
@@ -607,7 +642,7 @@
         seen.push({ key: 'p-' + day.index + '-' + seen.length, item: it });
       });
     });
-    groups.push({ title: 'Planning', entries: seen });
+    groups.push({ title: 'Semaine proposée', entries: seen });
     groups.push({ title: 'Mes séances', entries: (proposed.workouts || []).map(function (w) {
       return { key: 'w-' + w.id, item: workoutItem(w) };
     }) });
@@ -753,7 +788,7 @@
 
   // ---------- Menu « + » d'un jour ----------
 
-  var SOURCES = [['proposition', 'Planning'], ['velo', 'Base vélo'], ['trail', 'Base trail'],
+  var SOURCES = [['proposition', 'Proposition'], ['velo', 'Base vélo'], ['trail', 'Base trail'],
     ['perso', 'Mes séances'], ['renfo', 'Renfo']];
 
   function focus(id) {
@@ -950,31 +985,19 @@
     });
     card.appendChild(nav);
 
-    var label = el('label', 'mw-follow');
-    var input = el('input');
-    input.type = 'checkbox';
-    input.id = 'mw-active';
-    input.checked = ctx.week.active;
-    input.addEventListener('change', function () {
-      var next = copy(ctx.week);
-      next.active = input.checked;
-      write(ctx.monday, next, next.active ? 'Tu suis maintenant ta version.' : 'Tu suis de nouveau le planning.');
-    });
-    label.appendChild(input);
-    label.appendChild(el('span', '', 'C\'est cette version que je suis'));
-    card.appendChild(label);
-    card.appendChild(el('p', 'meta', ctx.week.active
-      ? 'Suivi et Historique comptent ta version. Le planning reste intact.'
-      : 'Brouillon : Suivi et Historique comptent le planning.'));
+    card.appendChild(el('p', 'meta', !ctx.saved
+      ? 'Semaine proposée. Dès que tu la changes, c\'est ta version qui fait foi partout.'
+      : ctx.week.active ? 'Ta version : le planning, le suivi et l\'historique la reprennent.'
+        : 'Ancien brouillon non suivi : le planning de cette semaine passée montre la semaine proposée.'));
 
     var sum = totals(flatten(ctx.week.days));
     card.appendChild(el('p', 'mw-week-total', 'Total : ' + fmt(sum.minutes) +
       (sum.load ? ' · charge ' + Math.round(sum.load) + ' (estimation)' : '')));
 
     var tools = el('div', 'mw-actions');
-    var reset = button('mw-reset', 'Repartir du planning', '', function () {
-      if (!root.confirm('Remplacer ta version par le planning ?')) return;
-      ctx.save(fromProposal(ctx.proposed, newId), 'Ta version reprend le planning.');
+    var reset = button('mw-reset', 'Revenir à la semaine proposée', '', function () {
+      if (!root.confirm('Abandonner ta version et revenir à la semaine proposée ?')) return;
+      revert(ctx.monday, 'Retour à la semaine proposée.');
     });
     var clear = button('mw-clear', 'Vider les jours', 'danger', function () {
       if (!root.confirm('Retirer toutes les séances de ta version ?')) return;
@@ -1014,7 +1037,7 @@
     ctx.library = search(root.SessionLibrary, {});
     ctx.blocked = blockedSports(monday);
     ctx.save = function (days, message) {
-      write(monday, { active: ctx.week.active, days: days }, message);
+      write(monday, { active: true, days: days }, message);
     };
     ctx.addTo = function (d, item) {
       ctx.save(add(ctx.week.days, d, item, newId()), item.title + ' ajoutée ' + DAY_NAMES[d].toLowerCase() + '.' +
@@ -1037,9 +1060,13 @@
 
     if (root.WeekPlan && root.WeekPlan.record) root.WeekPlan.record();
 
-    container.appendChild(renderHead(ctx));
+    var layout = el('div', 'plan-layout');
+    var main = el('div', 'plan-main');
+    var side = el('div', 'plan-side');
+    side.id = 'mw-side';
+    main.appendChild(renderHead(ctx));
     if (!proposed) {
-      container.appendChild(el('p', 'warn', 'Le planning n\'est pas disponible : recharge la page.'));
+      main.appendChild(el('p', 'warn', 'La semaine proposée n\'est pas disponible : recharge la page.'));
     }
     var alerts = warnings(ctx.week.days, proposed, store().get().settings.type);
     ctx.blocked.forEach(function (sport) {
@@ -1053,18 +1080,29 @@
       var list = el('ul');
       alerts.forEach(function (text) { list.appendChild(el('li', '', text)); });
       box.appendChild(list);
-      container.appendChild(box);
+      side.appendChild(box);
+      main.appendChild(sideHint(alerts.length > 1 ? alerts.length + ' points d\'attention' : '1 point d\'attention'));
     }
-    var layout = el('div', 'mw-layout');
-    layout.appendChild(renderPool(ctx));
+    side.appendChild(renderPool(ctx));
     var days = el('div', 'mw-week');
     DAY_NAMES.forEach(function (name, d) { days.appendChild(renderDay(ctx, d)); });
-    layout.appendChild(days);
+    main.appendChild(days);
+    layout.appendChild(main);
+    layout.appendChild(side);
     container.appendChild(layout);
   }
 
+  // Sur petit écran, les alertes sont sous la semaine : une ligne discrète y mène.
+  function sideHint(text) {
+    var b = button('mw-hint', '⚠ ' + text + ' ↓', 'plan-hint', function () {
+      var node = root.document.getElementById('mw-side');
+      if (node && node.scrollIntoView) node.scrollIntoView({ behavior: 'smooth' });
+    });
+    return b;
+  }
+
   var api = {
-    planned: planned, read: read, fromProposal: fromProposal, sessionItem: sessionItem, workoutItem: workoutItem,
+    planned: planned, followed: followed, change: change, revert: revert, read: read, fromProposal: fromProposal, sessionItem: sessionItem, workoutItem: workoutItem,
     renfoItem: renfoItem, add: add, remove: remove, move: move, doneKeys: doneKeys, sessionList: sessionList,
     totals: totals, warnings: warnings, baseItem: baseItem, search: search,
     complete: complete, isHard: isHard, withoutAdded: withoutAdded

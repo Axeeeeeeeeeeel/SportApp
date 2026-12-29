@@ -267,6 +267,45 @@
     return generated;
   }
 
+  // La semaine personnalisée remplace les jours proposés : il n'y a qu'une semaine.
+  function applyMine(week, monday) {
+    var mine = root.MyWeek && root.MyWeek.followed ? root.MyWeek.followed(monday) : null;
+    if (!mine) return false;
+    var keys = root.MyWeek.doneKeys(mine);
+    week.days.forEach(function (day) {
+      var items = mine[day.index];
+      var renfo = items.filter(function (it) { return it.sport === 'renfo'; });
+      day.sessions = items.filter(function (it) { return it.sport !== 'renfo'; }).map(function (it) {
+        return {
+          uid: it.uid, key: it.key === true, doneKey: keys[it.uid], workoutId: it.workoutId, sport: it.sport,
+          duration: it.duration, title: it.title, moment: it.moment, intensity: it.intensity,
+          targets: Array.isArray(it.targets) ? it.targets : [],
+          steps: (Array.isArray(it.steps) ? it.steps : []).map(cleanStep).filter(Boolean),
+          objective: typeof it.objective === 'string' ? it.objective : '',
+          text: it.text, notes: it.notes
+        };
+      });
+      day.hasLongRenfo = renfo.length > 0;
+      day.bricks = renfo.reduce(function (t, it) { return t.concat(Array.isArray(it.bricks) ? it.bricks : []); }, []);
+      day.renfoMinutes = sum(renfo);
+      if (items.length) day.isRest = false;
+    });
+    return true;
+  }
+
+  // Bouts du renfo long d'un jour, dans la version suivie sinon dans la semaine proposée.
+  function setBricks(ctx, day, ids) {
+    var chosen = ids.map(function (id) { return byId(ctx.bricks, id); }).filter(Boolean);
+    if (!ctx.custom) return root.Store.update(function (s) { s.week.bricks[day.index] = ids.slice(); });
+    root.MyWeek.change(ctx.monday, function (days) {
+      var first = days[day.index].filter(function (it) { return it.sport === 'renfo'; })[0];
+      if (!first) return;
+      first.bricks = JSON.parse(JSON.stringify(chosen));
+      first.duration = sum(chosen) || LONG_DEFAULT;
+      days[day.index] = days[day.index].filter(function (it) { return it.sport !== 'renfo' || it === first; });
+    });
+  }
+
   function isDone(key) { return root.Store.get().week.done[key] === true; }
   function renfoKey(index) { return 'renfo:' + index; }
 
@@ -297,7 +336,7 @@
     week.days.forEach(function (day) {
       day.sessions.forEach(function (s) {
         list.push({ id: s.doneKey, day: day.index, sport: s.sport, minutes: s.duration,
-          flexible: settings.type === 'maintien' && !s.workoutId, manual: isDone(s.doneKey) });
+          flexible: !week.custom && settings.type === 'maintien' && !s.workoutId, manual: isDone(s.doneKey) });
       });
       if (day.hasLongRenfo) {
         var key = renfoKey(day.index);
@@ -438,7 +477,6 @@
     go('week-now', 'Cette semaine', current).disabled = monday === current;
     go('week-next', 'Semaine suivante →', root.Store.addDays(monday, 7));
     card.appendChild(row);
-    card.appendChild(renderSource(ctx));
     return card;
   }
 
@@ -903,7 +941,18 @@
     var other = session.sport === 'velo' ? 'trail' : 'velo';
     if (ctx.settings.type === 'maintien' && !session.workoutId && blockedFor(ctx.monday).indexOf(other) < 0) {
       node.appendChild(button('sport-' + session.doneKey, 'btn', 'Passer en ' + SPORTS[other].toLowerCase(), function () {
-        root.Store.update(function (s) { s.week.sport[session.doneKey] = other; });
+        if (!ctx.custom) return root.Store.update(function (s) { s.week.sport[session.doneKey] = other; });
+        root.MyWeek.change(ctx.monday, function (days) {
+          days[day.index].forEach(function (it) {
+            if (it.uid !== session.uid) return;
+            it.sport = other;
+            it.title = 'Séance libre ' + SPORTS[other].toLowerCase();
+            it.steps = [{ phase: 'corps', repeat: 1, minutes: it.duration, zone: 'Z2', label: 'Sortie libre' }];
+            it.text = root.SportGenerator.freeText[other];
+            delete it.objective;
+            delete it.notes;
+          });
+        });
       }));
     }
     var send = renderExport(day, session, ctx);
@@ -912,10 +961,15 @@
 
     if (session.workoutId) {
       node.appendChild(button('remove-' + session.doneKey, 'btn danger', 'Retirer', function () {
-        root.Store.update(function (s) {
-          s.week.added[day.index] = s.week.added[day.index].filter(function (id) { return id !== session.workoutId; });
+        function forget(s) {
+          var list = s.week.added[day.index];
+          if (Array.isArray(list)) s.week.added[day.index] = list.filter(function (id) { return id !== session.workoutId; });
           delete s.week.done[session.doneKey];
-        });
+        }
+        if (!ctx.custom) return root.Store.update(forget);
+        root.MyWeek.change(ctx.monday, function (days) {
+          days[day.index] = days[day.index].filter(function (it) { return it.uid !== session.uid; });
+        }, forget);
       }));
     }
     return node;
@@ -933,11 +987,17 @@
     row.appendChild(button('add-btn-' + day.index, 'btn', 'Ajouter', function () {
       var id = control.value;
       if (!byId(free, id)) return;
-      root.Store.update(function (s) {
+      function remember(s) {
         var list = Array.isArray(s.week.added[day.index]) ? s.week.added[day.index] : [];
         s.week.added[day.index] = list.concat(id);
         delete s.week.done['perso:' + day.index + ':' + id];
-      });
+      }
+      if (!ctx.custom) return root.Store.update(remember);
+      root.MyWeek.change(ctx.monday, function (days, newId) {
+        var item = root.MyWeek.workoutItem(byId(free, id));
+        item.uid = newId();
+        days[day.index].push(item);
+      }, remember);
     }));
     return row;
   }
@@ -991,7 +1051,7 @@
       row.appendChild(button('tpl-btn-' + day.index, 'btn', 'Charger', function () {
         var template = byId(templates, control.value);
         if (!template) return;
-        root.Store.update(function (s) { s.week.bricks[day.index] = template.brickIds.slice(); });
+        setBricks(ctx, day, template.brickIds);
       }));
       box.appendChild(row);
     }
@@ -1004,7 +1064,7 @@
       checks.appendChild(checkbox('brick-' + day.index + '-' + brick.id, ids.indexOf(brick.id) >= 0, label, function (checked) {
         var next = ids.filter(function (id) { return id !== brick.id; });
         if (checked) next.push(brick.id);
-        root.Store.update(function (s) { s.week.bricks[day.index] = next; });
+        setBricks(ctx, day, next);
       }));
     });
     pick.appendChild(checks);
@@ -1110,12 +1170,26 @@
     }
   }
 
-  function renderMine() {
-    var card = el('p', 'card mine-banner', 'Tu suis ta version de la semaine : le suivi et l\'historique la prennent en compte. ');
-    var link = el('a', '', 'Voir Personnalisation');
+  function renderMine(ctx) {
+    var card = el('div', 'card mine-banner');
+    card.appendChild(el('p', '', 'Semaine personnalisée : un changement de réglages ou une blessure ne la modifie plus.'));
+    var link = el('a', '', 'La modifier dans Personnalisation');
     link.href = '#ma-semaine';
     card.appendChild(link);
+    card.appendChild(button('week-revert', 'btn', 'Revenir à la semaine proposée', function () {
+      if (!root.confirm('Abandonner ta version et revenir à la semaine proposée ?')) return;
+      root.MyWeek.revert(ctx.monday);
+    }));
     return card;
+  }
+
+  // Sur petit écran, les alertes sont sous la semaine : une ligne discrète y mène.
+  function renderHint(count) {
+    return button('plan-hint', 'btn plan-hint', '⚠ ' + (count > 1 ? count + ' points d\'attention' : '1 point d\'attention') + ' ↓',
+      function () {
+        var node = root.document.getElementById('plan-side');
+        if (node && node.scrollIntoView) node.scrollIntoView({ behavior: 'smooth' });
+      });
   }
 
   function render(container) {
@@ -1123,27 +1197,55 @@
     ctx.zones = readZones(ctx.warnings);
     var week = buildWeek(ctx);
     ctx.monday = root.Store.get().weekStart;
-    var sessions = plannedSessions(week, ctx.settings);
-    var mine = mySessions(ctx.monday);
-    root.Store.saveSessions(mine || sessions);
+    ctx.custom = applyMine(week, ctx.monday);
+    week.custom = ctx.custom;
+    var sessions = mySessions(ctx.monday) || plannedSessions(week, ctx.settings);
+    root.Store.saveSessions(sessions);
     ctx.log = readLog(sessions, ctx.monday);
-    var constraints = Array.isArray(week.constraintNotes) ? week.constraintNotes.filter(isText) : [];
+    // Les notes du générateur décrivent la proposition, pas une version personnalisée.
+    var constraints = !ctx.custom && Array.isArray(week.constraintNotes) ? week.constraintNotes.filter(isText) : [];
     // Le générateur explique déjà un volume impossible : ne pas le répéter en avertissement.
     var explained = constraints.some(function (text) { return text.indexOf('Volume visé') === 0; });
     ctx.alerts = findAlerts(week, ctx).filter(function (a) { return !(explained && a.id === 'objectif-hors-atteinte'); });
 
-    container.appendChild(renderWeekNav(ctx));
+    var layout = el('div', 'plan-layout');
+    var main = el('div', 'plan-main');
+    var side = el('div', 'plan-side');
+    side.id = 'plan-side';
+    main.appendChild(renderWeekNav(ctx));
     var injury = readInjury();
-    if (injury) container.appendChild(renderInjury(injury));
-    if (mine) container.appendChild(renderMine());
-    if (ctx.alerts.length) container.appendChild(renderAlerts(ctx.alerts));
-    if (constraints.length) container.appendChild(renderConstraints(constraints,
-      blockedFor(ctx.monday).length ? 'Semaine adaptée à ta blessure' : 'Ce que ta semaine ne peut pas tenir'));
-    container.appendChild(renderDashboard(week, ctx));
-    container.appendChild(renderSettings(ctx.settings));
+    var count = ctx.alerts.length + constraints.length + (injury ? 1 : 0);
+    if (count) main.appendChild(renderHint(count));
     var grid = el('div', 'week');
     week.days.forEach(function (day) { grid.appendChild(renderDay(day, ctx)); });
-    container.appendChild(grid);
+    main.appendChild(grid);
+    if (injury) side.appendChild(renderInjury(injury));
+    if (ctx.alerts.length) side.appendChild(renderAlerts(ctx.alerts));
+    if (constraints.length) side.appendChild(renderConstraints(constraints,
+      blockedFor(ctx.monday).length ? 'Semaine adaptée à ta blessure' : 'Ce que ta semaine ne peut pas tenir'));
+    if (ctx.custom) side.appendChild(renderMine(ctx));
+    var source = el('section', 'card');
+    source.appendChild(renderSource(ctx));
+    side.appendChild(source);
+    side.appendChild(renderDashboard(week, ctx));
+    side.appendChild(renderSettings(ctx.settings));
+    layout.appendChild(main);
+    layout.appendChild(side);
+    container.appendChild(layout);
+  }
+
+  // Le prévu enregistré des autres semaines personnalisées (en cours et à venir) suit la version.
+  function recordOthers() {
+    var state = root.Store.get();
+    var changed = false;
+    Object.keys(isObject(state.customWeeks) ? state.customWeeks : {}).forEach(function (monday) {
+      if (monday === state.weekStart || monday < root.Store.mondayOf() || !isObject(state.history[monday])) return;
+      var list = mySessions(monday);
+      if (!list || JSON.stringify(list) === JSON.stringify(state.history[monday].sessions)) return;
+      state.history[monday].sessions = list;
+      changed = true;
+    });
+    if (changed) root.Store.save();
   }
 
   function context() {
@@ -1157,6 +1259,7 @@
       var ctx = context();
       var week = buildWeek(ctx);
       root.Store.saveSessions(mySessions(root.Store.get().weekStart) || plannedSessions(week, ctx.settings));
+      recordOthers();
     },
     // La semaine proposée, en lecture seule (rien n'est enregistré).
     proposed: function () {

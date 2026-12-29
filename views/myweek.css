@@ -1,5 +1,4 @@
 /* « Personnalisation » : la réserve à côté des jours (au-dessus sur petit écran). */
-.mw-layout { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 12px; align-items: start; }
 .mw-pool > summary { margin: 0; color: var(--text); }
 .mw-pool h3 { margin-top: 12px; }
 .mw-week { min-width: 0; }
@@ -10,8 +9,7 @@
 .mw-title { font-weight: 700; }
 .mw-actions, .mw-days { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .mw-days .btn { min-width: 3.4em; }
-.mw-follow, .mw-done { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; }
-.mw-follow { font-weight: 700; }
+.mw-done { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; }
 .mw-week-total { font-weight: 700; margin: 6px 0; }
 
 .mw-base { margin: 8px 0 12px; }
@@ -33,6 +31,3 @@
 .mw-option > span { display: block; }
 .mw-option:disabled { opacity: 0.55; }
 
-@media (max-width: 760px) {
-  .mw-layout { grid-template-columns: minmax(0, 1fr); }
-}
