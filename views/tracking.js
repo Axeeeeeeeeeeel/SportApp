@@ -185,6 +185,7 @@
       p.setAttribute('role', 'alert');
       section.appendChild(p);
     });
+    section.appendChild(el('p', 'meta', 'Ici, l’habitude est la moyenne des 3 semaines d’avant. « Où j’en suis » compare à tes 6 dernières semaines : les deux avis peuvent différer, par exemple après des semaines allégées.'));
     var row = el('div', 'row');
     var refresh = button('suivi-actualiser', 'Actualiser', 'btn', function () { root.TrainingLog.reload(); load(); root.App.refresh(); });
     refresh.disabled = cache.status === 'loading';
@@ -397,10 +398,11 @@
       var p = el('p', 'meta', f[1] + ', 7 derniers jours : ' + (h ? round(h.value) : 'indisponible sans capteur cardio'));
       if (h && h.rating) {
         p.appendChild(root.Charts.chip(h.rating));
-        p.appendChild(el('span', '', ' habitude ' + round(h.usual)));
+        p.appendChild(el('span', '', ' · moyenne des 3 semaines d’avant : ' + round(h.usual)));
       }
       section.appendChild(p);
     });
+    section.appendChild(el('p', 'meta', 'Ici, l’habitude est la moyenne des 3 semaines d’avant. « Où j’en suis » compare à tes 6 dernières semaines : les deux avis peuvent différer, par exemple après des semaines allégées.'));
   }
 
   function weeklyCard(activities, sample) {

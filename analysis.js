@@ -97,9 +97,9 @@
   }
 
   var LEVELS = {
-    'tres-fatigue': ['Grosse fatigue', 'Ta charge récente est bien au-dessus de ton habitude. Prévois des jours faciles ou du repos.'],
-    productif: ['Charge productive', 'Tu t\'entraînes plus que ton habitude : c\'est le terrain pour progresser, si les sensations suivent.'],
-    neutre: ['Équilibre', 'Ta charge récente est proche de ton habitude.'],
+    'tres-fatigue': ['Grosse fatigue', 'Tes derniers jours sont bien plus chargés que tes 6 dernières semaines. Prévois des jours faciles ou du repos.'],
+    productif: ['Charge productive', 'Tes derniers jours sont plus chargés que tes 6 dernières semaines : c\'est le terrain pour progresser, si les sensations suivent.'],
+    neutre: ['Équilibre', 'Ta charge récente est proche de celle de tes 6 dernières semaines.'],
     frais: ['Frais', 'Tu as allégé récemment : un bon moment pour une séance clé ou une course.'],
     'tres-frais': ['Très frais', 'Tu as nettement allégé. Si ce n\'est pas voulu, tu peux remettre un peu de volume.'],
     inconnu: ['Forme inconnue', 'Pas assez de données pour estimer ta forme.']
