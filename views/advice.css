@@ -1,5 +1,5 @@
 /* Onglet « Conseils ». */
-.advice-page { max-width: 760px; margin: 0 auto; overflow-wrap: anywhere; }
+.advice-page { overflow-wrap: anywhere; }
 .advice-banner { border-left: 4px solid var(--accent); }
 .advice-banner p { margin: 4px 0 0; }
 

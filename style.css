@@ -28,7 +28,7 @@ body {
 /* La place de l'ascenseur est toujours réservée : l'en-tête ne bouge pas d'une page à l'autre. */
 html { scrollbar-gutter: stable; }
 header { background: var(--card); border-bottom: 1px solid var(--border); border-top: 3px solid var(--accent); }
-.header-inner { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+.header-inner { padding: 0 16px; }
 header h1 { font-size: 1.25rem; margin: 0; padding: 12px 0 6px; }
 #tabs { display: flex; flex-wrap: wrap; gap: 0 4px; }
 .tab {
@@ -41,7 +41,7 @@ header h1 { font-size: 1.25rem; margin: 0; padding: 12px 0 6px; }
 .tab:hover { color: var(--text); }
 .tab.active { color: var(--text); border-bottom-color: var(--accent); }
 
-main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+main { padding: 16px; }
 
 h2 { font-size: 1.15rem; margin: 0 0 8px; }
 h3 { font-size: 1rem; margin: 4px 0; }

@@ -1,5 +1,5 @@
 /* Questionnaire « Personnalisation des séances ». */
-.pref-card { max-width: 760px; }
+.pref-card { max-width: none; }
 .pref-card .field { margin-bottom: 10px; }
 .pref-question { margin: 0 0 14px; }
 .pref-question legend { margin-bottom: 6px; }

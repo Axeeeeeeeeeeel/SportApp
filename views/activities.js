@@ -320,7 +320,9 @@
       }
       container.appendChild(empty);
     } else {
-      items.slice((shown - 1) * PAGE, shown * PAGE).forEach(function (item) { container.appendChild(card(item)); });
+      var grid = el('div', 'act-list');
+      items.slice((shown - 1) * PAGE, shown * PAGE).forEach(function (item) { grid.appendChild(card(item)); });
+      container.appendChild(grid);
       if (count > 1) container.appendChild(pager(count));
     }
 
